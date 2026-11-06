@@ -1,0 +1,28 @@
+# Secrets
+.env
+.env.*
+!.env.example
+**/application-local.properties
+**/application-local.yml
+
+# React / Node.js
+**/node_modules/
+**/dist/
+
+# Spring Boot / Gradle
+**/.gradle/
+**/build/
+**/bin/
+**/out/
+
+# VS Code / IntelliJ
+.vscode/
+.idea/
+*.iml
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
