@@ -32,7 +32,7 @@ DROP TABLE IF EXISTS `apartments`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `apartments` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
+  `apartment_id` bigint NOT NULL AUTO_INCREMENT,
   `apartment_code` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
   `apartment_number` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
   `apartment_type` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -60,7 +60,7 @@ CREATE TABLE `apartments` (
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `users` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint NOT NULL AUTO_INCREMENT,
   `username` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
   `email` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `password_hash` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -81,7 +81,7 @@ CREATE TABLE `users` (
 --
 
 CREATE TABLE `fee_types` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
+  `fee_type_id` bigint NOT NULL AUTO_INCREMENT,
   `fee_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `fee_category` enum('MANDATORY','VOLUNTARY') COLLATE utf8mb4_unicode_ci NOT NULL,
   `calculation_type` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -96,7 +96,7 @@ CREATE TABLE `fee_types` (
 --
 
 CREATE TABLE `fee_periods` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
+  `fee_period_id` bigint NOT NULL AUTO_INCREMENT,
   `name` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
   `period_month` date NOT NULL,
   `start_date` date NOT NULL,
@@ -110,7 +110,7 @@ CREATE TABLE `fee_periods` (
 --
 
 CREATE TABLE `residents` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
+  `resident_id` bigint NOT NULL AUTO_INCREMENT,
   `full_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `date_of_birth` date NOT NULL,
   `gender` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -144,7 +144,7 @@ CREATE TABLE `household_members` (
 --
 
 CREATE TABLE `resident_statuses` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
+  `declaration_id` bigint NOT NULL AUTO_INCREMENT,
   `resident_id` bigint NOT NULL,
   `declaration_type` enum('TEMPORARY_RESIDENCE','TEMPORARY_ABSENCE') COLLATE utf8mb4_unicode_ci NOT NULL,
   `start_date` date NOT NULL,
@@ -163,7 +163,7 @@ CREATE TABLE `resident_statuses` (
 --
 
 CREATE TABLE `apartment_fees` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
+  `apartment_fee_id` bigint NOT NULL AUTO_INCREMENT,
   `apartment_id` bigint NOT NULL,
   `fee_id` bigint NOT NULL,
   `fee_period_id` bigint NOT NULL,
@@ -186,7 +186,7 @@ CREATE TABLE `apartment_fees` (
 --
 
 CREATE TABLE `payments` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
+  `payment_id` bigint NOT NULL AUTO_INCREMENT,
   `apartment_id` bigint NOT NULL,
   `total_amount` decimal(12,2) NOT NULL,
   `payment_method` enum('CASH','BANK_TRANSFER') COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -205,7 +205,7 @@ CREATE TABLE `payments` (
 --
 
 CREATE TABLE `payment_details` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
+  `payment_detail_id` bigint NOT NULL AUTO_INCREMENT,
   `payment_id` bigint NOT NULL,
   `apartment_fee_id` bigint NOT NULL,
   `amount_paid` decimal(12,2) NOT NULL,
