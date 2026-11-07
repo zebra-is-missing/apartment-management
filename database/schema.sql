@@ -42,7 +42,7 @@ CREATE TABLE `apartments` (
   `motorcycle_count` int NOT NULL DEFAULT '0',
   `status` enum('OCCUPIED','VACANT') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'VACANT',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
+  PRIMARY KEY (`apartment_id`),
   UNIQUE KEY `apartment_code` (`apartment_code`),
   UNIQUE KEY `apartment_number` (`apartment_number`),
   CONSTRAINT `chk_apartment_area` CHECK ((`area` > 0)),
@@ -69,7 +69,7 @@ CREATE TABLE `users` (
   `role` enum('ADMIN','STAFF') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'STAFF',
   `status` enum('ACTIVE','INACTIVE') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ACTIVE',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
+  PRIMARY KEY (`user_id`),
   UNIQUE KEY `username` (`username`),
   UNIQUE KEY `email` (`email`),
   CONSTRAINT `chk_user_phone` CHECK ((`phone` IS NULL OR `phone` REGEXP '^[0-9+()\-\s]{7,20}$'))
@@ -88,7 +88,7 @@ CREATE TABLE `fee_types` (
   `unit_price` decimal(12,2) NOT NULL,
   `is_active` tinyint(1) NOT NULL DEFAULT '1',
   `description` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`fee_type_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
@@ -102,7 +102,7 @@ CREATE TABLE `fee_periods` (
   `start_date` date NOT NULL,
   `due_date` date DEFAULT NULL,
   `description` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`fee_period_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
@@ -118,7 +118,7 @@ CREATE TABLE `residents` (
   `phone_number` varchar(15) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `relationship_to_head` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
+  PRIMARY KEY (`resident_id`),
   UNIQUE KEY `national_id` (`national_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -135,8 +135,8 @@ CREATE TABLE `household_members` (
   PRIMARY KEY (`apartment_id`,`resident_id`),
   KEY `idx_household_members_apartment_id` (`apartment_id`),
   KEY `idx_household_members_resident_id` (`resident_id`),
-  CONSTRAINT `fk_household_members_apartment` FOREIGN KEY (`apartment_id`) REFERENCES `apartments` (`id`),
-  CONSTRAINT `fk_household_members_resident` FOREIGN KEY (`resident_id`) REFERENCES `residents` (`id`)
+  CONSTRAINT `fk_household_members_apartment` FOREIGN KEY (`apartment_id`) REFERENCES `apartments` (`apartment_id`),
+  CONSTRAINT `fk_household_members_resident` FOREIGN KEY (`resident_id`) REFERENCES `residents` (`resident_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
@@ -153,9 +153,9 @@ CREATE TABLE `resident_statuses` (
   `destination_address` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `permanent_address` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
+  PRIMARY KEY (`declaration_id`),
   KEY `idx_resident_statuses_resident_id` (`resident_id`),
-  CONSTRAINT `fk_resident_statuses_resident` FOREIGN KEY (`resident_id`) REFERENCES `residents` (`id`)
+  CONSTRAINT `fk_resident_statuses_resident` FOREIGN KEY (`resident_id`) REFERENCES `residents` (`resident_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
@@ -171,14 +171,14 @@ CREATE TABLE `apartment_fees` (
   `due_date` date DEFAULT NULL,
   `payment_status` enum('UNPAID','PAID') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UNPAID',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
+  PRIMARY KEY (`apartment_fee_id`),
   UNIQUE KEY `uq_apartment_fee_period` (`apartment_id`,`fee_id`,`fee_period_id`),
   KEY `idx_apartment_fees_apartment_id` (`apartment_id`),
   KEY `idx_apartment_fees_fee_id` (`fee_id`),
   KEY `idx_apartment_fees_fee_period_id` (`fee_period_id`),
-  CONSTRAINT `fk_apartment_fees_apartment` FOREIGN KEY (`apartment_id`) REFERENCES `apartments` (`id`),
-  CONSTRAINT `fk_apartment_fees_fee` FOREIGN KEY (`fee_id`) REFERENCES `fee_types` (`id`),
-  CONSTRAINT `fk_apartment_fees_period` FOREIGN KEY (`fee_period_id`) REFERENCES `fee_periods` (`id`)
+  CONSTRAINT `fk_apartment_fees_apartment` FOREIGN KEY (`apartment_id`) REFERENCES `apartments` (`apartment_id`),
+  CONSTRAINT `fk_apartment_fees_fee` FOREIGN KEY (`fee_id`) REFERENCES `fee_types` (`fee_type_id`),
+  CONSTRAINT `fk_apartment_fees_period` FOREIGN KEY (`fee_period_id`) REFERENCES `fee_periods` (`fee_period_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
@@ -193,11 +193,11 @@ CREATE TABLE `payments` (
   `paid_at` datetime NOT NULL,
   `received_by` bigint NOT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
+  PRIMARY KEY (`payment_id`),
   KEY `idx_payments_apartment_id` (`apartment_id`),
   KEY `idx_payments_received_by` (`received_by`),
-  CONSTRAINT `fk_payments_apartment` FOREIGN KEY (`apartment_id`) REFERENCES `apartments` (`id`),
-  CONSTRAINT `fk_payments_received_by` FOREIGN KEY (`received_by`) REFERENCES `users` (`id`)
+  CONSTRAINT `fk_payments_apartment` FOREIGN KEY (`apartment_id`) REFERENCES `apartments` (`apartment_id`),
+  CONSTRAINT `fk_payments_received_by` FOREIGN KEY (`received_by`) REFERENCES `users` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
@@ -209,12 +209,12 @@ CREATE TABLE `payment_details` (
   `payment_id` bigint NOT NULL,
   `apartment_fee_id` bigint NOT NULL,
   `amount_paid` decimal(12,2) NOT NULL,
-  PRIMARY KEY (`id`),
+  PRIMARY KEY (`payment_detail_id`),
   UNIQUE KEY `uq_payment_detail_apartment_fee` (`apartment_fee_id`),
   KEY `idx_payment_details_payment_id` (`payment_id`),
   KEY `idx_payment_details_apartment_fee_id` (`apartment_fee_id`),
-  CONSTRAINT `fk_payment_details_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`id`),
-  CONSTRAINT `fk_payment_details_apartment_fee` FOREIGN KEY (`apartment_fee_id`) REFERENCES `apartment_fees` (`id`)
+  CONSTRAINT `fk_payment_details_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`payment_id`),
+  CONSTRAINT `fk_payment_details_apartment_fee` FOREIGN KEY (`apartment_fee_id`) REFERENCES `apartment_fees` (`apartment_fee_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
