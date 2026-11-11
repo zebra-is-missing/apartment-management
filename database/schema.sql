@@ -93,7 +93,8 @@ CREATE TABLE `apartments` (
   `area` decimal(8,2) NOT NULL,
   `apartment_type` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`apartment_id`)
+  PRIMARY KEY (`apartment_id`),
+  UNIQUE KEY `uk_apartment_number` (`apartment_number`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
