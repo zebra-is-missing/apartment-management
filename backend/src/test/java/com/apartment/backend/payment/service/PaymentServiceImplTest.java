@@ -401,4 +401,252 @@ class PaymentServiceImplTest {
         );
         }
 
+        @Test //TC08
+        void confirmPayment_shouldRejectNullApartmentFeeId() {
+
+        long paymentCountBefore = paymentRepository.count();
+        long detailCountBefore = paymentDetailRepository.count();
+
+        // Danh sách chứa một ID null
+        List<Long> apartmentFeeIds = java.util.Arrays.asList(1L, null);
+
+        // Service phải từ chối yêu cầu
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> paymentService.confirmPayment(
+                        1L,
+                        apartmentFeeIds,
+                        Payment.PaymentMethod.BANK_TRANSFER,
+                        1L
+                )
+        );
+
+        // Không được tạo Payment hoặc PaymentDetail
+        assertEquals(paymentCountBefore, paymentRepository.count());
+        assertEquals(detailCountBefore, paymentDetailRepository.count());
+
+        // Khoản phí ID 1 vẫn phải UNPAID
+        assertEquals(
+                ApartmentFee.PaymentStatus.UNPAID,
+                apartmentFeeRepository.findById(1L)
+                        .orElseThrow()
+                        .getPaymentStatus()
+        );
+        }
+
+        @Test //TC09
+        void confirmPayment_shouldRejectInvalidApartmentId() {
+
+        long paymentCountBefore = paymentRepository.count();
+        long detailCountBefore = paymentDetailRepository.count();
+
+        // TC09.1: apartmentId = null
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> paymentService.confirmPayment(
+                        null,
+                        List.of(1L),
+                        Payment.PaymentMethod.BANK_TRANSFER,
+                        1L
+                )
+        );
+
+        // TC09.2: apartmentId = 0
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> paymentService.confirmPayment(
+                        0L,
+                        List.of(1L),
+                        Payment.PaymentMethod.BANK_TRANSFER,
+                        1L
+                )
+        );
+
+        // TC09.3: apartmentId < 0
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> paymentService.confirmPayment(
+                        -1L,
+                        List.of(1L),
+                        Payment.PaymentMethod.BANK_TRANSFER,
+                        1L
+                )
+        );
+
+        // Không được tạo Payment hoặc PaymentDetail
+        assertEquals(paymentCountBefore, paymentRepository.count());
+        assertEquals(detailCountBefore, paymentDetailRepository.count());
+
+        // Khoản phí ID 1 vẫn phải UNPAID
+        assertEquals(
+                ApartmentFee.PaymentStatus.UNPAID,
+                apartmentFeeRepository.findById(1L)
+                        .orElseThrow()
+                        .getPaymentStatus()
+        );
+        }
+
+
+        @Test //TC10
+        void confirmPayment_shouldRejectInvalidReceivedBy() {
+
+        long paymentCountBefore = paymentRepository.count();
+        long detailCountBefore = paymentDetailRepository.count();
+
+        // TC10.1: receivedBy = null
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> paymentService.confirmPayment(
+                        1L,
+                        List.of(1L),
+                        Payment.PaymentMethod.BANK_TRANSFER,
+                        null
+                )
+        );
+
+        // TC10.2: receivedBy = 0
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> paymentService.confirmPayment(
+                        1L,
+                        List.of(1L),
+                        Payment.PaymentMethod.BANK_TRANSFER,
+                        0L
+                )
+        );
+
+        // TC10.3: receivedBy < 0
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> paymentService.confirmPayment(
+                        1L,
+                        List.of(1L),
+                        Payment.PaymentMethod.BANK_TRANSFER,
+                        -1L
+                )
+        );
+
+        // Không được tạo Payment hoặc PaymentDetail
+        assertEquals(paymentCountBefore, paymentRepository.count());
+        assertEquals(detailCountBefore, paymentDetailRepository.count());
+
+        // Khoản phí ID 1 vẫn phải UNPAID
+        assertEquals(
+                ApartmentFee.PaymentStatus.UNPAID,
+                apartmentFeeRepository.findById(1L)
+                        .orElseThrow()
+                        .getPaymentStatus()
+        );
+        }
+
+
+        @Test //TC11
+        void confirmPayment_shouldRejectNullPaymentMethod() {
+
+        long paymentCountBefore = paymentRepository.count();
+        long detailCountBefore = paymentDetailRepository.count();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> paymentService.confirmPayment(
+                        1L,
+                        List.of(1L),
+                        null,
+                        1L
+                )
+        );
+
+        // Không được tạo Payment hoặc PaymentDetail
+        assertEquals(paymentCountBefore, paymentRepository.count());
+        assertEquals(detailCountBefore, paymentDetailRepository.count());
+
+        // Khoản phí ID 1 vẫn phải UNPAID
+        assertEquals(
+                ApartmentFee.PaymentStatus.UNPAID,
+                apartmentFeeRepository.findById(1L)
+                        .orElseThrow()
+                        .getPaymentStatus()
+        );
+        }
+
+
+        @Test //TC12.1
+        void confirmPayment_shouldRejectZeroAmountDue() {
+
+        long paymentCountBefore = paymentRepository.count();
+        long detailCountBefore = paymentDetailRepository.count();
+
+        // Đặt amountDue của khoản phí ID 1 bằng 0
+        entityManager.createQuery(
+                "UPDATE ApartmentFee af SET af.amountDue = :amount " +
+                "WHERE af.apartmentFeeId = :id"
+        )
+        .setParameter("amount", BigDecimal.ZERO)
+        .setParameter("id", 1L)
+        .executeUpdate();
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> paymentService.confirmPayment(
+                        1L,
+                        List.of(1L),
+                        Payment.PaymentMethod.BANK_TRANSFER,
+                        1L
+                )
+        );
+
+        assertEquals(paymentCountBefore, paymentRepository.count());
+        assertEquals(detailCountBefore, paymentDetailRepository.count());
+
+        assertEquals(
+                ApartmentFee.PaymentStatus.UNPAID,
+                apartmentFeeRepository.findById(1L)
+                        .orElseThrow()
+                        .getPaymentStatus()
+        );
+        }
+
+
+        @Test //TC12.2
+        void confirmPayment_shouldRejectNegativeAmountDue() {
+
+        long paymentCountBefore = paymentRepository.count();
+        long detailCountBefore = paymentDetailRepository.count();
+
+        // Đặt amountDue của khoản phí ID 1 thành số âm
+        entityManager.createQuery(
+                "UPDATE ApartmentFee af SET af.amountDue = :amount " +
+                "WHERE af.apartmentFeeId = :id"
+        )
+        .setParameter("amount", new BigDecimal("-100"))
+        .setParameter("id", 1L)
+        .executeUpdate();
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> paymentService.confirmPayment(
+                        1L,
+                        List.of(1L),
+                        Payment.PaymentMethod.BANK_TRANSFER,
+                        1L
+                )
+        );
+
+        assertEquals(paymentCountBefore, paymentRepository.count());
+        assertEquals(detailCountBefore, paymentDetailRepository.count());
+
+        assertEquals(
+                ApartmentFee.PaymentStatus.UNPAID,
+                apartmentFeeRepository.findById(1L)
+                        .orElseThrow()
+                        .getPaymentStatus()
+        );
+        }
+
 }
