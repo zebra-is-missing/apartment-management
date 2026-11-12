@@ -29,7 +29,7 @@ CREATE TABLE `apartment_fees` (
   `fee_period` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
   `amount_due` decimal(12,2) NOT NULL,
   `due_date` date NOT NULL,
-  `payment_status` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT 'Unpaid',
+  `payment_status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UNPAID',
   PRIMARY KEY (`apartment_fee_id`),
   KEY `idx_apartment_fees_apartment` (`apartment_id`),
   KEY `idx_apartment_fees_fee` (`fee_id`),
@@ -179,7 +179,7 @@ CREATE TABLE `payment_details` (
   `amount_paid` decimal(12,2) NOT NULL,
   PRIMARY KEY (`payment_detail_id`),
   KEY `idx_payment_details_payment` (`payment_id`),
-  KEY `idx_payment_details_apartment_fee` (`apartment_fee_id`),
+  UNIQUE KEY `uq_payment_details_apartment_fee` (`apartment_fee_id`),
   CONSTRAINT `fk_payment_details_apartment_fee` FOREIGN KEY (`apartment_fee_id`) REFERENCES `apartment_fees` (`apartment_fee_id`),
   CONSTRAINT `fk_payment_details_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`payment_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
