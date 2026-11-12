@@ -1,0 +1,24 @@
+package com.apartment.backend.payment.service;
+
+import com.apartment.backend.payment.entity.Payment;
+import com.apartment.backend.payment.entity.PaymentDetail;
+
+import java.util.List;
+
+public interface PaymentService {
+
+    Payment confirmPayment(
+            Long apartmentId,
+            List<Long> apartmentFeeIds,
+            Payment.PaymentMethod paymentMethod,
+            Long receivedBy
+    );
+
+    Payment getPaymentById(Long paymentId);
+
+    List<Payment> getPaymentsByApartmentId(Long apartmentId);
+
+    List<Payment> getPaymentsByReceivedBy(Long receivedBy);
+
+    List<PaymentDetail> getPaymentDetailsByPaymentId(Long paymentId);
+}
