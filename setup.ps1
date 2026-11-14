@@ -48,11 +48,18 @@ if ($feature.State -ne 'Enabled') {
 Info 'VirtualMachinePlatform enabled.'
 try {
     $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
-    if ($cpu.VirtualizationFirmwareEnabled -eq $false) {
+    $system = Get-CimInstance Win32_ComputerSystem
+
+    if (($cpu.VirtualizationFirmwareEnabled -eq $false) -and
+        ($system.HypervisorPresent -ne $true)) {
         Action 'Hardware virtualization appears disabled. Enable Intel VT-x/VMX or AMD SVM in BIOS/UEFI, restart, then rerun.'
         exit 0
     }
-} catch { Action 'Unable to verify BIOS virtualization; check Task Manager > Performance > CPU.' }
+
+    Info 'Hardware virtualization / Windows Hypervisor detected.'
+} catch {
+    Action 'Unable to verify virtualization status. Check Task Manager > Performance > CPU.'
+}
 
 if (-not (HasCommand 'wsl.exe')) {
     if (IsAdmin) {
