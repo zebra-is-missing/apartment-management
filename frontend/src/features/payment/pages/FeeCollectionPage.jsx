@@ -1,3 +1,7 @@
+import { FeeSticker, NatureBadge, MethodBadge } from '../components/FeeVisuals'
+import { useLocation } from 'react-router-dom'
+import { PaymentTabs } from '../components/DashboardUI'
+import PaymentIcon from '../components/PaymentIcon'
 import { readableLabel } from '../utils/labels'
 import { useMemo, useRef, useState } from 'react'
 import { paymentApi } from '../api/paymentApi'
@@ -9,11 +13,17 @@ import { cents, sumMoney } from '../utils/money'
 import { readPendingPayment, storePendingPayment, matchesReceipt } from '../utils/pendingPayment'
 
 export default function FeeCollectionPage() {
+    const location = useLocation()
     const catalog = useRemote(workspaceApi.options)
-    const [filters, setFilters] = useState({ apartmentId: '', group: '', feeId: '', period: '' })
+    const [filters, setFilters] = useState(() => ({ apartmentId: new URLSearchParams(location.search).get('apartmentId') || '', group: '', feeId: '', period: '' }))
     const query = useMemo(() => Object.fromEntries(Object.entries(filters).filter(([,value]) => value)), [filters])
     const records = useRemote(workspaceApi.obligations, query)
     const [status, setStatus] = useState('')
+    const [search, setSearch] = useState('')
+    const [detail, setDetail] = useState(null)
+    const [nature, setNature] = useState('')
+    const [sort, setSort] = useState('dueDate')
+    const [page, setPage] = useState(0)
     const [selected, setSelected] = useState([])
     const [amounts, setAmounts] = useState({})
     const [collector, setCollector] = useState('')
@@ -25,7 +35,16 @@ export default function FeeCollectionPage() {
     const [message, setMessage] = useState({})
     const [confirming, setConfirming] = useState(false)
     const fees = records.data ?? []
-    const visible = fees.filter(fee => !status || fee.paymentStatus === status)
+    const normalize = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase()
+    const visible = fees.filter(fee => (!status || fee.paymentStatus === status) && (!nature || fee.requirement === nature) && normalize(`${fee.apartmentNumber} ${fee.feeName} ${fee.feePeriod}`).includes(normalize(search))).sort((a,b) => {
+        const rank = row => row.paymentStatus === 'UNPAID' ? 0 : row.paymentStatus === 'PAID' ? 2 : 1
+        const priority = rank(a) - rank(b)
+        if (priority) return priority
+        return sort === 'amount' ? Number(b.amountDue)-Number(a.amountDue) : String(a[sort] ?? '').localeCompare(String(b[sort] ?? ''),'vi')
+    })
+    const pageIndex = Math.min(page, Math.max(0,Math.ceil(visible.length/10)-1))
+    const pageRows = visible.slice(pageIndex*10,pageIndex*10+10)
+    const requiredRows = visible.filter(row=>row.requirement === 'MANDATORY')
     const chosen = fees.filter(fee => selected.includes(fee.apartmentFeeId))
     const selectedApartment = chosen[0]?.apartmentId
     const voluntary = chosen[0]?.requirement === 'VOLUNTARY'
@@ -33,7 +52,7 @@ export default function FeeCollectionPage() {
     const total = sumMoney(chosen.map(fee => voluntary ? amounts[fee.apartmentFeeId] ?? '' : fee.amountDue))
     const update = (key, value) => {
         setFilters(previous => ({ ...previous, [key]: value, ...(key === 'group' ? { feeId: '' } : {}) }))
-        setSelected([]); setConfirming(false); setMessage({})
+        setSelected([]); setConfirming(false); setMessage({}); setPage(0)
     }
     const setStoredPending = value => { setPending(value); storePendingPayment(value) }
     const toggle = fee => {
@@ -49,7 +68,7 @@ export default function FeeCollectionPage() {
             const receipt = snapshot.voluntary ? await workspaceApi.contribute(snapshot.payload) : await paymentApi.confirmPayment(snapshot.payload)
             setStoredPending(null); setPendingStatus('')
             setMessage({ success: `Đã ghi nhận phiếu thu #${receipt.paymentId} · ${formatCurrency(receipt.totalAmount)}.` })
-            setSelected([]); setAmounts({}); setConfirming(false); records.reload()
+            setSelected([]); setAmounts({}); setConfirming(false); records.reload(); window.dispatchEvent(new Event('payment-recorded'))
         } catch (error) {
             if (!retry && error.status >= 400 && error.status < 500 && error.status !== 408) setStoredPending(null)
             else setMessage({ error: 'Chưa xác định được kết quả ghi nhận. Đừng thu lại tiền; hãy kiểm tra phiếu đang chờ đối chiếu bên dưới.' })
@@ -75,45 +94,52 @@ export default function FeeCollectionPage() {
             const result = await workspaceApi.reconcile(pending.ids)
             if (result.status === 'RECORDED' && matchesReceipt(pending, result.receipt)) {
                 setMessage({ success: `Đã đối chiếu: phiếu thu #${result.receipt.paymentId} đã lưu thành công.` })
-                setStoredPending(null); setPendingStatus(''); setSelected([]); records.reload()
+                setStoredPending(null); setPendingStatus(''); setSelected([]); records.reload(); window.dispatchEvent(new Event('payment-recorded'))
             } else setPendingStatus(result.status === 'NOT_FOUND' ? 'NOT_FOUND' : 'NEEDS_REVIEW')
         } catch (error) { setMessage({ error: error.message }) }
         finally { lock.current = false; setSubmitting(false) }
     }
     return <div className="page-container">
-        <div className="page-header"><div><div className="page-eyebrow">QUẢN LÝ THANH TOÁN</div><h2>Thu phí căn hộ</h2><p className="muted-text">Thu phí bắt buộc và ghi nhận các khoản đóng góp tự nguyện.</p></div><button className="btn btn-secondary" disabled={submitting || records.loading} onClick={() => { setSelected([]); records.reload(); catalog.reload() }}>Làm mới</button></div>
+        <div className="page-header"><div><div className="page-eyebrow">QUẢN LÝ THANH TOÁN</div><h2>Quản lý phí</h2><p className="muted-text">Theo dõi khoản thu theo căn hộ, kỳ thu và danh mục phí. Chọn khoản để ghi nhận thanh toán.</p></div><button className="btn btn-secondary" disabled={submitting || records.loading} onClick={() => { setSelected([]); records.reload(); catalog.reload() }}>Làm mới</button></div>
+        <PaymentTabs />
         <Feedback error={message.error || catalog.error || records.error} success={message.success} retry={() => { catalog.reload(); records.reload() }} />
         {pending && <div className="pending-payment" role="alert"><strong>Phiếu đang chờ đối chiếu</strong><p>Kết quả ghi nhận chưa được xác nhận. Hệ thống tạm khóa lập phiếu mới để tránh thu lại tiền.</p><button className="btn btn-primary" disabled={submitting} onClick={reconcile}>Kiểm tra kết quả</button>
             {pendingStatus === 'NOT_FOUND' && <><p>Chưa tìm thấy giao dịch tại thời điểm kiểm tra. Có thể kiểm tra lại hoặc gửi lại đúng phiếu này; hệ thống kiểm tra khoản đã đóng trước khi ghi nhận.</p><button className="btn btn-secondary" disabled={submitting} onClick={() => execute(pending, true)}>Gửi lại đúng phiếu này</button></>}
             {pendingStatus === 'NEEDS_REVIEW' && <><p>Có dữ liệu thanh toán khác với phiếu đang chờ. Hãy kiểm tra lịch sử và đối soát trước khi tiếp tục; không tự động thu lại.</p><a className="btn btn-secondary" href="/payments/history">Xem lịch sử</a> <button className="btn btn-secondary" disabled={submitting} onClick={() => { setStoredPending(null); setSelected([]); setPendingStatus(''); records.reload(); setMessage({ success: 'Đã đóng theo dõi sau đối chiếu. Các giao dịch đã lưu không bị thay đổi.' }) }}>Đã đối chiếu, đóng theo dõi</button></>}
         </div>}
-        <div className="workspace-filters">
-            <SelectField label="Căn hộ" value={filters.apartmentId} onChange={value => update('apartmentId', value)} options={catalog.data?.apartments} disabled={disabled} />
-            <SelectField label="Loại phí" value={filters.group} onChange={value => update('group', value)} options={catalog.data?.groups} disabled={disabled} />
-            <SelectField label="Khoản thu" value={filters.feeId} onChange={value => update('feeId', value)} options={catalog.data?.fees?.filter(f => !filters.group || f.group === filters.group)} disabled={disabled} />
-            <SelectField label="Kỳ thu" value={filters.period} onChange={value => update('period', value)} options={catalog.data?.periods} disabled={disabled} />
-            <SelectField label="Trạng thái" value={status} onChange={value => { setStatus(value); setSelected([]); setConfirming(false) }} options={[{ id: 'UNPAID', label: 'Chưa ghi nhận' }, { id: 'PAID', label: 'Đã ghi nhận' }]} disabled={disabled} />
-        </div>
-        <div className="report-note">Dịch vụ và quản lý: bắt buộc hàng tháng. Các quỹ đóng góp: tự nguyện theo đợt, không tính công nợ hoặc quá hạn. Phí gửi xe và các khoản thu hộ chỉ thu theo khoản đã lập.</div>
-        <div className="collection-grid workspace-collection"><section className="table-card"><div className="section-heading"><h3>Danh sách khoản thu</h3><span className="count-pill">{visible.length} khoản</span></div>
-            {records.loading ? <div className="state-box">Đang tải khoản phí…</div> : records.error ? <div className="state-box">Không thể tải dữ liệu.</div> : !visible.length ? <div className="state-box">Không có khoản thu phù hợp.</div> : <div className="table-responsive"><table className="data-table"><thead><tr><th>Chọn</th><th>Căn hộ / Khoản thu</th><th>Kỳ / Đợt thu</th><th>Hạn đóng</th><th className="text-right">Phải đóng</th><th className="text-right">Thực thu</th><th className="text-right">Còn thiếu</th></tr></thead><tbody>{visible.map(fee => {
+        <section className="surface fee-filter-surface"><div className="primary-fee-filters"><label className="workspace-field primary-search-field"><span>Tìm kiếm</span><span className="search-control"><PaymentIcon name="search"/><input aria-label="Tìm khoản thu" disabled={disabled} value={search} placeholder="Tìm căn hộ, khoản phí, kỳ thu…" onChange={e=>{setSearch(e.target.value);setPage(0);setSelected([]);setConfirming(false)}}/></span></label>
+            <SelectField label="Căn hộ" showSearch={false} value={filters.apartmentId} onChange={value => update('apartmentId', value)} options={catalog.data?.apartments} disabled={disabled}/>
+            <SelectField label="Kỳ thu" value={filters.period} onChange={value => update('period', value)} options={catalog.data?.periods} disabled={disabled}/>
+            <SelectField label="Trạng thái" value={status} onChange={value=>{setStatus(value);setSelected([]);setConfirming(false);setPage(0)}} options={[{id:'UNPAID',label:'Chưa ghi nhận'},{id:'PAID',label:'Đã ghi nhận'}]} disabled={disabled}/>
+        </div><details className="advanced-filters"><summary>Bộ lọc mở rộng{(filters.group||filters.feeId||nature||sort!=='dueDate')&&<span className="filter-active-dot">Đang áp dụng</span>}</summary><div className="workspace-filters">
+            <SelectField label="Loại phí" value={filters.group} onChange={value=>update('group',value)} options={catalog.data?.groups} disabled={disabled}/>
+            <SelectField label="Khoản thu" showSearch={false} value={filters.feeId} onChange={value=>update('feeId',value)} options={catalog.data?.fees?.filter(f=>!filters.group||f.group===filters.group)} disabled={disabled}/>
+            <label className="workspace-field"><span>Phân loại</span><select aria-label="Phân loại khoản phí" disabled={disabled} value={nature} onChange={e=>{setNature(e.target.value);setPage(0);setSelected([]);setConfirming(false)}}><option value="">Mọi phân loại</option><option value="MANDATORY">Bắt buộc</option><option value="VOLUNTARY">Tự nguyện</option><option value="UNCLASSIFIED">Chưa phân loại</option></select></label>
+            <label className="workspace-field"><span>Sắp xếp</span><select aria-label="Sắp xếp khoản phí" disabled={disabled} value={sort} onChange={e=>{setSort(e.target.value);setPage(0)}}><option value="dueDate">Hạn đóng tăng dần</option><option value="apartmentNumber">Theo căn hộ</option><option value="amount">Số tiền giảm dần</option></select></label>
+        </div></details><div className="fee-summary"><strong>{records.loading?'Đang tải…':records.error?'—':`${visible.length} khoản`}</strong><span>Còn phải thu bắt buộc <b>{records.loading||records.error?'—':formatCurrency(sumMoney(requiredRows.map(r=>r.outstandingAmount)))}</b></span><span className="summary-hint">Ưu tiên chưa thanh toán · theo bộ lọc</span></div></section>
+        {chosen.length>0&&<div className="selected-toolbar"><strong>Đã chọn {chosen.length} khoản · {formatCurrency(total)}</strong><a className="btn btn-soft btn-sm" href="#checkout-ui">Xem phiếu thu →</a></div>}
+        <div className={`collection-grid workspace-collection ${chosen.length ? 'has-selection' : 'no-selection'}`}><section className="table-card"><div className="section-heading"><h3>Danh sách khoản thu</h3><span className="count-pill">{visible.length} khoản</span></div>
+            {records.loading ? <div className="state-box">Đang tải khoản phí…</div> : records.error ? <div className="state-box">Không thể tải dữ liệu.</div> : !visible.length ? <div className="state-box">Không có khoản thu phù hợp.</div> : <div className="table-responsive"><table className="data-table"><thead><tr><th>Chọn</th><th>Căn hộ</th><th>Khoản thu</th><th>Kỳ / Đợt thu</th><th className="text-right">Cần thu</th><th>Trạng thái / Hạn đóng</th><th>Thao tác</th></tr></thead><tbody>{pageRows.map(fee => {
                 const paid = fee.paymentStatus === 'PAID', optional = fee.requirement === 'VOLUNTARY'
                 return <tr key={fee.apartmentFeeId} className={selected.includes(fee.apartmentFeeId) ? 'row-selected' : ''}>
                     <td><input aria-label={`Chọn ${readableLabel(fee.feeName)} căn ${readableLabel(fee.apartmentNumber)}`} type="checkbox" checked={selected.includes(fee.apartmentFeeId)} disabled={paid || disabled || fee.requirement === 'UNCLASSIFIED' || (!!selectedApartment && (selectedApartment !== fee.apartmentId || optional !== voluntary))} onChange={() => toggle(fee)} /></td>
-                    <td><strong>{readableLabel(fee.apartmentNumber)}</strong><div className="muted-text">{readableLabel(fee.feeName)}</div><span className={`badge ${optional ? 'badge-voluntary' : 'badge-required'}`}>{optional ? 'Tự nguyện' : fee.requirement === 'MANDATORY' ? 'Bắt buộc' : 'Chưa phân loại'}</span> <span className={`badge ${paid ? 'badge-paid' : 'badge-unpaid'}`}>{paid ? 'Đã ghi nhận' : optional ? 'Chưa ghi nhận đóng góp' : 'Chưa đóng'}</span>{fee.overdue && <div className="overdue-text">Quá hạn {fee.overdueDays} ngày</div>}</td>
-                    <td>{fee.feePeriod}</td><td>{optional ? 'Theo đợt' : formatDate(fee.dueDate)}</td><td className="text-right">{optional ? 'Tùy tâm' : formatCurrency(fee.amountDue)}</td><td className="text-right text-green">{formatCurrency(fee.collectedAmount)}</td><td className="text-right">{optional || fee.requirement === 'UNCLASSIFIED' ? '—' : formatCurrency(fee.outstandingAmount)}</td>
+                    <td><div className="identity"><span className="fee-icon tone-purple"><PaymentIcon name="building" size={18}/></span><strong>{readableLabel(fee.apartmentNumber)}</strong></div></td><td><div className="fee-label"><FeeSticker group={fee.feeGroup} name={fee.feeName}/><div><div className="fee-name">{readableLabel(fee.feeName)}</div><NatureBadge requirement={fee.requirement}/></div></div></td>
+                    <td>{fee.feePeriod}</td><td className="text-right">{optional ? 'Tùy tâm' : fee.requirement==='UNCLASSIFIED'?'—':formatCurrency(fee.outstandingAmount)}</td><td><span className={`badge ${paid?'badge-paid':'badge-unpaid'}`}>{paid?'Đã ghi nhận':optional?'Chưa đóng góp':'Chưa đóng'}</span><div className={fee.overdue?'overdue-text':'muted-text'}>{optional?'Theo đợt':fee.overdue?`Quá hạn ${fee.overdueDays} ngày`:formatDate(fee.dueDate)}</div></td><td><button className="icon-btn" type="button" aria-label={`Xem khoản ${fee.apartmentFeeId}`} onClick={()=>setDetail(fee)}><PaymentIcon name="eye" size={18}/></button></td>
                 </tr>
             })}</tbody></table></div>}
-        </section><aside className="checkout-card"><div className="page-eyebrow">PHIẾU THU</div><h3>{voluntary ? 'Ghi nhận đóng góp' : 'Ghi nhận thanh toán'}</h3>
+        <div className="table-pagination"><span>{visible.length?`${pageIndex*10+1}–${Math.min((pageIndex+1)*10,visible.length)}`:'0'} / {records.error?'—':visible.length} khoản</span><div><button className="btn btn-secondary btn-sm" disabled={!pageIndex} onClick={()=>setPage(pageIndex-1)}>Trước</button> <button className="btn btn-secondary btn-sm" disabled={(pageIndex+1)*10>=visible.length} onClick={()=>setPage(pageIndex+1)}>Sau</button></div></div>
+        </section><aside className="checkout-card" id="checkout-ui"><div className="page-eyebrow">PHIẾU THU</div><h3>{voluntary ? 'Ghi nhận đóng góp' : 'Ghi nhận thanh toán'}</h3>
             {!chosen.length ? <div className="empty-checkout">Chọn các khoản cùng căn hộ và cùng tính chất để lập phiếu. Phí bắt buộc và đóng góp tự nguyện được ghi riêng.</div> : <form className="checkout-form" onSubmit={submit}>
                 <div className="info-box"><strong>Căn hộ {readableLabel(chosen[0].apartmentNumber)}</strong><div>{chosen.length} khoản {voluntary ? 'tự nguyện' : 'bắt buộc'}</div></div>
                 <div className="selected-fee-list">{chosen.map(fee => <div className="contribution-line" key={fee.apartmentFeeId}><span>{readableLabel(fee.feeName)}<small className="muted-text"> · {fee.feePeriod}</small></span>{voluntary ? <label className="workspace-field"><span>Số tiền thực đóng (đồng)</span><input aria-label={`Số tiền ${readableLabel(fee.feeName)}`} type="number" min="0.01" max="9999999999.99" step="0.01" required value={amounts[fee.apartmentFeeId] ?? ''} disabled={disabled} onChange={event => { setAmounts(old => ({ ...old, [fee.apartmentFeeId]: event.target.value })); setConfirming(false) }} /></label> : <strong>{formatCurrency(fee.amountDue)}</strong>}</div>)}</div>
                 <div className="total-row"><span>Tổng thanh toán</span><strong className="total-highlight">{formatCurrency(total)}</strong></div>
                 <SelectField label="Người thu" value={collector} onChange={value => { setCollector(value); setConfirming(false) }} options={catalog.data?.collectors} all="Chọn người thu" disabled={disabled} />
                 <SelectField label="Phương thức" value={method} onChange={value => { setMethod(value); setConfirming(false) }} options={[{ id: 'CASH', label: 'Tiền mặt' }, { id: 'BANK_TRANSFER', label: 'Chuyển khoản' }]} all={null} disabled={disabled} />
+                <div className="chosen-method"><MethodBadge method={method}/></div>
                 {confirming && <div className="info-box" role="status">Xác nhận đã nhận {formatCurrency(total)} cho căn hộ {readableLabel(chosen[0].apartmentNumber)}?</div>}
                 <button type="submit" className="btn btn-primary btn-block" disabled={disabled || records.loading || !collector}>{submitting ? 'Đang ghi nhận…' : confirming ? 'Xác nhận đã nhận tiền' : 'Kiểm tra phiếu thu'}</button><button type="button" className="btn btn-secondary" disabled={disabled} onClick={() => { setSelected([]); setConfirming(false) }}>Bỏ chọn</button>
             </form>}
         </aside></div>
+        {detail&&<div className="drawer-backdrop" onClick={()=>setDetail(null)}><section className="detail-drawer" role="dialog" aria-modal="true" aria-label="Chi tiết khoản thu" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape')setDetail(null)}}><div className="surface-heading"><div><h3>{readableLabel(detail.feeName)}</h3><p>Căn {readableLabel(detail.apartmentNumber)} · mã nghĩa vụ {detail.apartmentFeeId}</p></div><button className="icon-btn" autoFocus aria-label="Đóng chi tiết khoản thu" onClick={()=>setDetail(null)}>×</button></div><div className="drawer-content"><div className="detail-fields"><p><span>Kỳ / Đợt thu</span><strong>{detail.feePeriod}</strong></p><p><span>Phân loại</span><NatureBadge requirement={detail.requirement}/></p><p><span>Phải đóng</span><strong>{detail.requirement==='VOLUNTARY'?'Tùy tâm':formatCurrency(detail.amountDue)}</strong></p><p><span>Đã nhận</span><strong>{formatCurrency(detail.collectedAmount)}</strong></p><p><span>Còn thiếu</span><strong>{detail.requirement==='MANDATORY'?formatCurrency(detail.outstandingAmount):'Không tính công nợ'}</strong></p><p><span>Hạn đóng</span><strong>{detail.requirement==='VOLUNTARY'?'Theo đợt':formatDate(detail.dueDate)}</strong></p><p><span>Trạng thái</span><strong>{detail.paymentStatus==='PAID'?'Đã ghi nhận':'Chưa ghi nhận'}</strong></p></div><p>Để lập phiếu, đóng chi tiết rồi đánh dấu khoản cần thu trong bảng. Các khoản trên một phiếu phải cùng căn hộ và cùng tính chất.</p></div></section></div>}
     </div>
 }

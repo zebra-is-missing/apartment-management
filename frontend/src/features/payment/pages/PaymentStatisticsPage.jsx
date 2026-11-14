@@ -1,9 +1,10 @@
+import PeriodComparison from '../components/PeriodComparison'
+import FocusedReport from '../components/FocusedReport'
 import { useState } from 'react'
 import './PaymentStatisticsPage.css'
 import { workspaceApi } from '../api/workspaceApi'
 import useRemote from '../hooks/useRemote'
 import { Feedback, SelectField } from '../components/WorkspaceControls'
-import CollectionChart from '../components/CollectionChart'
 import { formatCurrency } from '../utils/formatters'
 import { downloadWorkbook } from '../utils/xlsx'
 
@@ -13,11 +14,11 @@ const reportModes = [
 ]
 const chartOrder = ['SERVICE', 'MANAGEMENT', 'PARKING', 'ELECTRICITY', 'WATER', 'INTERNET', 'CONTRIBUTION', 'OTHER']
 const actualAmount = row => Number(row.collected) + Number(row.contributions ?? 0) + Number(row.unclassified ?? 0)
-const dueSegments = row => [{ label: 'Đã thu', amount: row.collected, color: '#059669' }, { label: 'Còn thiếu', amount: row.outstanding, color: '#f3b747' }]
 
 export default function PaymentStatisticsPage() {
     const now = new Date()
     const [filters, setFilters] = useState({ granularity: 'MONTH', year: now.getFullYear(), month: now.getMonth() + 1, quarter: Math.floor(now.getMonth() / 3) + 1, basis: 'DUE' })
+    const [compareOpen, setCompareOpen] = useState(false)
     const report = useRemote(workspaceApi.statistics, filters)
     const update = (key, value) => setFilters(previous => ({ ...previous, [key]: ['granularity', 'basis'].includes(key) ? value : Number(value) }))
     const rangeLabel = filters.granularity === 'MONTH' ? `Tháng ${filters.month}/${filters.year}` : filters.granularity === 'QUARTER' ? `Quý ${filters.quarter}/${filters.year}` : `Năm ${filters.year}`
@@ -35,7 +36,7 @@ export default function PaymentStatisticsPage() {
         { label: 'Phải thu của kỳ phí', key: 'due', hint: 'Tổng nghĩa vụ bắt buộc thuộc kỳ đã chọn' },
         { label: 'Đã thu cho kỳ phí', key: 'collected', hint: 'Lũy kế đến hiện tại, kể cả tiền nhận sau kỳ', tone: 'green' },
         { label: 'Còn thiếu của kỳ phí', key: 'outstanding', hint: 'Khoản bắt buộc chưa thu được đến hiện tại', tone: 'amber' },
-        { label: 'Đóng góp tự nguyện của kỳ', key: 'contributions', hint: 'Thống kê riêng; chưa đóng không thành nợ' },
+        { label: 'Tỷ lệ hoàn thành', value: Number(totals?.due)>0 ? `${(Number(totals.collected)/Number(totals.due)*100).toLocaleString('vi-VN',{maximumFractionDigits:1})}%` : '—', text: true, hint: 'Đã thu / phải thu bắt buộc' },
     ]
     const exportReport = () => downloadWorkbook(`bao-cao-${received ? 'tien-thuc-nhan' : 'tien-do-ky-phi'}-${filters.year}${filters.granularity === 'MONTH' ? `-${filters.month}` : filters.granularity === 'QUARTER' ? `-Q${filters.quarter}` : ''}.xlsx`, {
         title: `BLUEMOON · ${mode.title} · ${rangeLabel}`,
@@ -65,7 +66,7 @@ export default function PaymentStatisticsPage() {
     })
 
     return <div className={`page-container payment-statistics ${received ? 'report-received' : 'report-due'}`}>
-        <div className="page-header"><div><div className="page-eyebrow">BÁO CÁO THANH TOÁN</div><h2>Thống kê thu phí</h2><p className="muted-text">Chọn báo cáo theo mục đích bạn cần theo dõi.</p></div><div className="page-actions"><button className="btn btn-secondary" disabled={!report.data || report.loading} onClick={exportReport}>Xuất Excel</button><button className="btn btn-secondary" disabled={report.loading} onClick={report.reload}>Cập nhật số liệu</button></div></div>
+        <div className="page-header"><div><div className="page-eyebrow">BÁO CÁO THANH TOÁN</div><h2>Báo cáo thu phí</h2><p className="muted-text">Chọn báo cáo theo mục đích bạn cần theo dõi.</p></div><div className="page-actions"><button className="btn btn-secondary" disabled={!report.data || report.loading} onClick={exportReport}>Xuất Excel</button><button className="btn btn-secondary" disabled={report.loading} onClick={report.reload}>Cập nhật số liệu</button></div></div>
 
         <div className="report-mode-picker" role="group" aria-label="Chọn báo cáo">
             {reportModes.map(item => <button type="button" key={item.id} className={`report-mode ${filters.basis === item.id ? 'is-selected' : ''}`} aria-pressed={filters.basis === item.id} onClick={() => update('basis', item.id)}>
@@ -85,20 +86,13 @@ export default function PaymentStatisticsPage() {
             </div>
         </section>
         <Feedback error={report.error} retry={report.reload} />
-        <div className="stats-grid">{cards.map(card => <section className={`stat-card ${card.tone ? `stat-${card.tone}` : ''}`} key={card.label}><span className="stat-title">{card.label}</span><strong className="stat-value">{report.loading ? 'Đang tải…' : totals ? formatCurrency(card.key ? totals[card.key] : card.value) : '—'}</strong><span className="stat-subtitle">{card.hint}</span></section>)}</div>
+        <div className="stats-grid">{cards.map(card => <section className={`stat-card ${card.tone ? `stat-${card.tone}` : ''}`} key={card.label}><span className="stat-title">{card.label}</span><strong className="stat-value">{report.loading ? 'Đang tải…' : totals ? card.text ? card.value : formatCurrency(card.key ? totals[card.key] : card.value) : '—'}</strong><span className="stat-subtitle">{card.hint}</span></section>)}</div>
 
         {report.loading ? <div className="state-box">Đang tổng hợp số liệu…</div> : report.data && <>
             {Number(totals.unclassified) > 0 && <div className="report-note">Có {formatCurrency(totals.unclassified)} đã nhận nhưng chưa xác định tính chất phí; đã nằm trong tổng tiền nhận và chưa đưa vào công nợ.</div>}
-            <div className="report-section-heading"><h3>{received ? 'Tiền đã nhận phân bổ vào đâu?' : 'Tiến độ thu các khoản phí bắt buộc'}</h3><p>{received ? 'So sánh số tiền thực nhận giữa các nhóm; tỷ trọng tính trên tổng tiền nhận trong thời gian đã chọn.' : 'Đã thu + còn thiếu = phải thu. Chỉ tính phí bắt buộc; đóng góp tự nguyện được trình bày riêng.'}</p></div>
-            <div className={`workspace-charts ${received ? 'report-cash-charts' : ''}`}>
-                <CollectionChart title={received ? 'Cơ cấu tiền thực nhận' : 'Tỷ lệ hoàn thành thu phí bắt buộc'} caption={received ? 'Tỷ trọng tiền phí bắt buộc và đóng góp trong tổng tiền nhận' : `Các khoản thuộc ${rangeLabel.toLowerCase()} · lũy kế đến hiện tại`} segments={received ? [{ label: 'Phí bắt buộc', amount: totals.collected, color: '#059669' }, { label: 'Đóng góp tự nguyện', amount: totals.contributions, color: '#1683eb' }, ...(Number(totals.unclassified) > 0 ? [{ label: 'Chưa phân loại', amount: totals.unclassified, color: '#94a3b8' }] : [])] : dueSegments(totals)} />
-                {received ? <section className="chart-card report-cash-breakdown"><h3>Tiền thực nhận theo nhóm phí</h3><p className="muted-text">Tổng tiền nhận: <strong>{formatCurrency(totalReceived)}</strong> · các nhóm dưới đây đã nằm trong tổng.</p><div className="report-money-rows">{groups.map(group => {
-                    const amount = actualAmount(group)
-                    const share = totalReceived > 0 ? amount / totalReceived * 100 : 0
-                    return <div className="report-money-row" key={group.id}><div className="report-money-label"><span>{group.label}</span><strong>{formatCurrency(amount)}</strong></div><div className="report-money-track" role="img" aria-label={`${group.label}: ${formatCurrency(amount)}, ${share.toFixed(1)}% tổng tiền nhận`}><span style={{ width: `${Math.min(share, 100)}%` }} /></div><small>{share.toFixed(1)}% tổng tiền nhận{group.id === 'CONTRIBUTION' ? ` · ${group.participants} căn hộ đã đóng góp` : ''}</small></div>
-                })}</div>{totalReceived === 0 && <p className="report-note">Chưa ghi nhận tiền trong thời gian này. Điều này không có nghĩa là các căn hộ đã hết nợ.</p>}</section> : groups.map(group => group.id === 'CONTRIBUTION' ? <section className="contribution-chart" key={group.id}><CollectionChart title="Đóng góp tự nguyện · thống kê riêng" unit="count" caption="Mức độ tham gia các khoản đóng góp thuộc kỳ; chưa tham gia không có nghĩa là nợ" segments={[{ label: 'Đã tham gia', amount: group.participants, color: '#1683eb' }, { label: 'Chưa ghi nhận', amount: Math.max(group.invited - group.participants, 0), color: '#cbd5e1' }]} /><div className="contribution-total">Đã nhận cho kỳ: <strong>{formatCurrency(group.contributions)}</strong></div></section> : <CollectionChart key={group.id} title={group.label} caption="Phí bắt buộc thuộc kỳ · đã thu đến hiện tại / còn thiếu" segments={dueSegments(group)} />)}
-                <CollectionChart title="Tiền nhận theo phương thức" caption={received ? 'Tiền nhận trong thời gian đã chọn, gồm cả đóng góp' : 'Tiền đã nhận cho các khoản thuộc kỳ, gồm cả đóng góp'} segments={report.data.methods.filter(m => m.label !== 'Chưa xác định' || Number(m.amount) > 0).map((m, i) => ({ ...m, color: ['#1683eb', '#10b8a6', '#94a3b8'][i] }))} />
-            </div>
+            {!received && <div className="surface voluntary-summary"><span className="fee-icon tone-amber">♡</span><div><strong>Đóng góp tự nguyện · {formatCurrency(totals.contributions)}</strong><p>Thực nhận cho kỳ đang chọn. Chưa tham gia không phát sinh công nợ.</p></div></div>}
+            <FocusedReport report={report.data} received={received}/>
         </>}
+        {!received && <details className="surface comparison-disclosure" onToggle={e=>setCompareOpen(e.currentTarget.open)}><summary><span>So sánh các kỳ</span><small>Xem 4 kỳ gần nhất và xuất bảng so sánh</small></summary>{compareOpen&&<div className="comparison-content"><PeriodComparison filters={filters}/></div>}</details>}
     </div>
 }
