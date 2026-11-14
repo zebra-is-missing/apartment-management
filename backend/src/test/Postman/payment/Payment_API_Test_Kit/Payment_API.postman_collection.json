@@ -1,0 +1,1410 @@
+{
+  "info": {
+    "_postman_id": "9f1f42a8-0d70-4c4a-b8c1-apt-payment-test",
+    "name": "Apartment Management - Payment API Manual Test Suite",
+    "description": "Manual, one-request-at-a-time test collection. Uses the confirmed test database fixture IDs. Run negative POST cases before successful POST cases because successful requests change fee statuses.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "apartmentId1",
+      "value": "131"
+    },
+    {
+      "key": "apartmentId2",
+      "value": "132"
+    },
+    {
+      "key": "receivedBy",
+      "value": "66"
+    },
+    {
+      "key": "paidApartmentFeeId",
+      "value": "483"
+    },
+    {
+      "key": "unpaidFeeId1",
+      "value": "481"
+    },
+    {
+      "key": "unpaidFeeId2",
+      "value": "482"
+    },
+    {
+      "key": "unpaidFeeId3",
+      "value": "484"
+    },
+    {
+      "key": "existingPaymentId",
+      "value": "6"
+    },
+    {
+      "key": "createdPaymentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Apartment Fees",
+      "description": "Run each request manually. Read the expected status/result in the request description and the Excel test-case sheet.",
+      "item": [
+        {
+          "name": "TC001 - /api/apartment-fees/apartment/{{apartmentId1}}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/apartment-fees/apartment/{{apartmentId1}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "apartment-fees",
+                "apartment",
+                "{{apartmentId1}}"
+              ]
+            },
+            "description": "Expected HTTP: 200\nExpected result: Trả về 3 nghĩa vụ của A-101: 481 UNPAID, 482 UNPAID, 483 PAID.\nNotes: Chạy trước các POST thành công."
+          },
+          "response": []
+        },
+        {
+          "name": "TC002 - /api/apartment-fees/apartment/{{apartmentId2}}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/apartment-fees/apartment/{{apartmentId2}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "apartment-fees",
+                "apartment",
+                "{{apartmentId2}}"
+              ]
+            },
+            "description": "Expected HTTP: 200\nExpected result: Trả về 1 nghĩa vụ 484, trạng thái UNPAID.\nNotes: None"
+          },
+          "response": []
+        },
+        {
+          "name": "TC003 - /api/apartment-fees/apartment/999999",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/apartment-fees/apartment/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "apartment-fees",
+                "apartment",
+                "999999"
+              ]
+            },
+            "description": "Expected HTTP: 200\nExpected result: Trả về mảng rỗng [] vì service chỉ truy vấn theo apartmentId, không kiểm tra apartment tồn tại.\nNotes: Hành vi hiện tại theo code."
+          },
+          "response": []
+        },
+        {
+          "name": "TC004 - /api/apartment-fees/apartment/0",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/apartment-fees/apartment/0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "apartment-fees",
+                "apartment",
+                "0"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: ApiErrorResponse; message báo apartmentId phải lớn hơn 0.\nNotes: None"
+          },
+          "response": []
+        },
+        {
+          "name": "TC005 - /api/apartment-fees/apartment/-1",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/apartment-fees/apartment/-1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "apartment-fees",
+                "apartment",
+                "-1"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: ApiErrorResponse; message báo apartmentId phải lớn hơn 0.\nNotes: None"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Create Payment - Validation & Business Rules",
+      "description": "Run each request manually. Read the expected status/result in the request description and the Excel test-case sheet.",
+      "item": [
+        {
+          "name": "TC006 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: validationErrors có apartmentId: apartmentId must not be null.\nNotes: Thiếu apartmentId.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentFeeIds\":[481],\"paymentMethod\":\"CASH\",\"receivedBy\":66}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC007 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: validationErrors.apartmentId báo phải lớn hơn 0.\nNotes: None",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":0,\"apartmentFeeIds\":[481],\"paymentMethod\":\"CASH\",\"receivedBy\":66}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC008 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: validationErrors.apartmentFeeIds báo không được rỗng.\nNotes: None",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":131,\"apartmentFeeIds\":[],\"paymentMethod\":\"CASH\",\"receivedBy\":66}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC009 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: validationErrors apartmentFeeIds[0] báo không được null.\nNotes: None",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":131,\"apartmentFeeIds\":[null],\"paymentMethod\":\"CASH\",\"receivedBy\":66}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC010 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: validationErrors apartmentFeeIds[0] báo phải lớn hơn 0.\nNotes: None",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":131,\"apartmentFeeIds\":[0],\"paymentMethod\":\"CASH\",\"receivedBy\":66}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC011 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: validationErrors.paymentMethod báo không được null.\nNotes: None",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":131,\"apartmentFeeIds\":[481],\"receivedBy\":66}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC012 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: ApiErrorResponse message: Request body is invalid or malformed.\nNotes: Enum chỉ hỗ trợ CASH hoặc BANK_TRANSFER.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":131,\"apartmentFeeIds\":[481],\"paymentMethod\":\"CHEQUE\",\"receivedBy\":66}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC013 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: validationErrors.receivedBy báo không được null.\nNotes: None",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":131,\"apartmentFeeIds\":[481],\"paymentMethod\":\"CASH\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC014 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: validationErrors.receivedBy báo phải lớn hơn 0.\nNotes: None",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":131,\"apartmentFeeIds\":[481],\"paymentMethod\":\"CASH\",\"receivedBy\":0}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC015 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: ApiErrorResponse message: Duplicate apartment fee IDs are not permitted.\nNotes: None",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":131,\"apartmentFeeIds\":[481,481],\"paymentMethod\":\"CASH\",\"receivedBy\":66}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC016 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: ApiErrorResponse message: One or more apartment fee IDs are invalid.\nNotes: None",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":131,\"apartmentFeeIds\":[999999],\"paymentMethod\":\"CASH\",\"receivedBy\":66}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC017 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: ApiErrorResponse message cho biết khoản phí không ở trạng thái UNPAID.\nNotes: 483 đã PAID.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":131,\"apartmentFeeIds\":[483],\"paymentMethod\":\"CASH\",\"receivedBy\":66}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC018 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: ApiErrorResponse message: Apartment fee does not belong to the provided apartment.\nNotes: 484 thuộc A-102.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":131,\"apartmentFeeIds\":[484],\"paymentMethod\":\"CASH\",\"receivedBy\":66}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC019 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 409\nExpected result: ApiErrorResponse: Data conflict occurred.\nNotes: receivedBy có FK tới users; đây là kiểm tra DB.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":131,\"apartmentFeeIds\":[481],\"paymentMethod\":\"CASH\",\"receivedBy\":999999}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC020 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 201\nExpected result: Tạo một payment cho 2 khoản phí; totalAmount=650000.00; cả 481 và 482 chuyển sang PAID.\nNotes: Chạy sau toàn bộ test POST âm tính; đây là test thay đổi dữ liệu.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":131,\"apartmentFeeIds\":[481,482],\"paymentMethod\":\"BANK_TRANSFER\",\"receivedBy\":66}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC021 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 201\nExpected result: Tạo payment cho A-102; totalAmount=500000.00; 484 chuyển sang PAID.\nNotes: Chạy sau TC020; đây là test thay đổi dữ liệu.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":132,\"apartmentFeeIds\":[484],\"paymentMethod\":\"CASH\",\"receivedBy\":66}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC035 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: Sau TC020, 481 đã PAID nên bị từ chối; không tạo payment mới.\nNotes: Chỉ chạy sau TC020; có thể chạy sau TC021.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":131,\"apartmentFeeIds\":[481],\"paymentMethod\":\"CASH\",\"receivedBy\":66}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC036 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: Từ chối toàn bộ request vì 484 không thuộc A-101; 481 vẫn giữ nguyên trạng thái, không tạo payment dở dang.\nNotes: Kiểm tra atomic transaction; chạy trước TC020 để kiểm chứng rõ nhất.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":131,\"apartmentFeeIds\":[481,484],\"paymentMethod\":\"CASH\",\"receivedBy\":66}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC037 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: Body JSON sai cú pháp phải trả 400 ApiErrorResponse.\nNotes: Thay body thành JSON hỏng, ví dụ thiếu dấu }.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"apartmentId\":131,\"apartmentFeeIds\":[481],\"paymentMethod\":\"CASH\",\"receivedBy\":66}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC038 - /api/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: Body rỗng/thiếu request body phải trả 400.\nNotes: Chọn raw body rỗng.",
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Payment Lookup",
+      "description": "Run each request manually. Read the expected status/result in the request description and the Excel test-case sheet.",
+      "item": [
+        {
+          "name": "TC022 - /api/payments/{{existingPaymentId}}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments/{{existingPaymentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "{{existingPaymentId}}"
+              ]
+            },
+            "description": "Expected HTTP: 200\nExpected result: Trả về paymentId=6, apartmentId=131, totalAmount=100000.00, CASH, receivedBy=66.\nNotes: None"
+          },
+          "response": []
+        },
+        {
+          "name": "TC023 - /api/payments/999999",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "999999"
+              ]
+            },
+            "description": "Expected HTTP: 404\nExpected result: ApiErrorResponse status=404, message Payment not found.\nNotes: None"
+          },
+          "response": []
+        },
+        {
+          "name": "TC024 - /api/payments/0",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments/0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "0"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: ApiErrorResponse status=400; paymentId phải lớn hơn 0.\nNotes: None"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Payment History",
+      "description": "Run each request manually. Read the expected status/result in the request description and the Excel test-case sheet.",
+      "item": [
+        {
+          "name": "TC025 - /api/payments/apartment/{{apartmentId1}}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments/apartment/{{apartmentId1}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "apartment",
+                "{{apartmentId1}}"
+              ]
+            },
+            "description": "Expected HTTP: 200\nExpected result: Mảng lịch sử của A-101, ban đầu có paymentId=6; sau TC020/021 có thêm giao dịch.\nNotes: None"
+          },
+          "response": []
+        },
+        {
+          "name": "TC026 - /api/payments/apartment/999999",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments/apartment/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "apartment",
+                "999999"
+              ]
+            },
+            "description": "Expected HTTP: 200\nExpected result: Trả về mảng rỗng [].\nNotes: None"
+          },
+          "response": []
+        },
+        {
+          "name": "TC027 - /api/payments/apartment/0",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments/apartment/0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "apartment",
+                "0"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: ApiErrorResponse status=400.\nNotes: None"
+          },
+          "response": []
+        },
+        {
+          "name": "TC028 - /api/payments/received-by/{{receivedBy}}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments/received-by/{{receivedBy}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "received-by",
+                "{{receivedBy}}"
+              ]
+            },
+            "description": "Expected HTTP: 200\nExpected result: Mảng các payment của user 66; ban đầu có paymentId=6.\nNotes: None"
+          },
+          "response": []
+        },
+        {
+          "name": "TC029 - /api/payments/received-by/999999",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments/received-by/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "received-by",
+                "999999"
+              ]
+            },
+            "description": "Expected HTTP: 200\nExpected result: Trả về mảng rỗng [].\nNotes: None"
+          },
+          "response": []
+        },
+        {
+          "name": "TC030 - /api/payments/received-by/-1",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments/received-by/-1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "received-by",
+                "-1"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: ApiErrorResponse status=400.\nNotes: None"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Payment Details",
+      "description": "Run each request manually. Read the expected status/result in the request description and the Excel test-case sheet.",
+      "item": [
+        {
+          "name": "TC031 - /api/payments/{{existingPaymentId}}/details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments/{{existingPaymentId}}/details",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "{{existingPaymentId}}",
+                "details"
+              ]
+            },
+            "description": "Expected HTTP: 200\nExpected result: Thông tin payment 6 kèm details; detail chứa apartmentFeeId=483, amountPaid=100000.00.\nNotes: None"
+          },
+          "response": []
+        },
+        {
+          "name": "TC032 - /api/payments/999999/details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments/999999/details",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "999999",
+                "details"
+              ]
+            },
+            "description": "Expected HTTP: 404\nExpected result: ApiErrorResponse status=404, Payment not found.\nNotes: None"
+          },
+          "response": []
+        },
+        {
+          "name": "TC033 - /api/payments/0/details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments/0/details",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "0",
+                "details"
+              ]
+            },
+            "description": "Expected HTTP: 400\nExpected result: ApiErrorResponse status=400.\nNotes: None"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Statistics",
+      "description": "Run each request manually. Read the expected status/result in the request description and the Excel test-case sheet.",
+      "item": [
+        {
+          "name": "TC034 - /api/payments/statistics",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments/statistics",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "statistics"
+              ]
+            },
+            "description": "Expected HTTP: 200\nExpected result: Ban đầu totalAmountDue=1250000.00, totalCollected=100000.00, totalOutstanding=1150000.00.\nNotes: Giá trị thay đổi sau khi thực hiện TC020/021."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Apartment Fees - After Payment",
+      "description": "Run each request manually. Read the expected status/result in the request description and the Excel test-case sheet.",
+      "item": [
+        {
+          "name": "TC039 - /api/apartment-fees/apartment/{{apartmentId1}}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/apartment-fees/apartment/{{apartmentId1}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "apartment-fees",
+                "apartment",
+                "{{apartmentId1}}"
+              ]
+            },
+            "description": "Expected HTTP: 200\nExpected result: Sau TC020, 481 và 482 đều PAID; 483 vẫn PAID.\nNotes: Chạy sau TC020."
+          },
+          "response": []
+        },
+        {
+          "name": "TC040 - /api/apartment-fees/apartment/{{apartmentId2}}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/apartment-fees/apartment/{{apartmentId2}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "apartment-fees",
+                "apartment",
+                "{{apartmentId2}}"
+              ]
+            },
+            "description": "Expected HTTP: 200\nExpected result: Sau TC021, 484 chuyển sang PAID.\nNotes: Chạy sau TC021."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

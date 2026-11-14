@@ -1,8 +1,10 @@
 package com.apartment.backend.payment.controller;
 
+import com.apartment.backend.payment.dto.ApartmentFeeResponse;
 import com.apartment.backend.payment.dto.ConfirmPaymentRequest;
 import com.apartment.backend.payment.dto.PaymentDetailResponse;
 import com.apartment.backend.payment.dto.PaymentResponse;
+import com.apartment.backend.payment.dto.PaymentStatisticsResponse;
 import com.apartment.backend.payment.dto.PaymentWithDetailsResponse;
 import com.apartment.backend.payment.entity.Payment;
 import com.apartment.backend.payment.entity.PaymentDetail;
@@ -20,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/payments")
+@RequestMapping("/api")
 public class PaymentController {
 
     private final PaymentService paymentService;
@@ -29,7 +31,7 @@ public class PaymentController {
         this.paymentService = paymentService;
     }
 
-    @PostMapping
+    @PostMapping("/payments")
     public ResponseEntity<PaymentResponse> confirmPayment(@Valid @RequestBody ConfirmPaymentRequest request) {
         Payment payment = paymentService.confirmPayment(
                 request.getApartmentId(),
@@ -41,25 +43,25 @@ public class PaymentController {
         return ResponseEntity.status(HttpStatus.CREATED).body(toPaymentResponse(payment));
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/payments/{id}")
     public ResponseEntity<PaymentResponse> getPaymentById(@PathVariable Long id) {
         Payment payment = paymentService.getPaymentById(id);
         return ResponseEntity.ok(toPaymentResponse(payment));
     }
 
-    @GetMapping("/apartment/{apartmentId}")
+    @GetMapping("/payments/apartment/{apartmentId}")
     public ResponseEntity<List<PaymentResponse>> getPaymentsByApartmentId(@PathVariable Long apartmentId) {
         List<Payment> payments = paymentService.getPaymentsByApartmentId(apartmentId);
         return ResponseEntity.ok(toPaymentResponses(payments));
     }
 
-    @GetMapping("/received-by/{receivedBy}")
+    @GetMapping("/payments/received-by/{receivedBy}")
     public ResponseEntity<List<PaymentResponse>> getPaymentsByReceivedBy(@PathVariable Long receivedBy) {
         List<Payment> payments = paymentService.getPaymentsByReceivedBy(receivedBy);
         return ResponseEntity.ok(toPaymentResponses(payments));
     }
 
-    @GetMapping("/{id}/details")
+    @GetMapping("/payments/{id}/details")
     public ResponseEntity<PaymentWithDetailsResponse> getPaymentDetails(@PathVariable Long id) {
         Payment payment = paymentService.getPaymentById(id);
         List<PaymentDetail> paymentDetails = paymentService.getPaymentDetailsByPaymentId(id);
@@ -75,6 +77,11 @@ public class PaymentController {
         );
 
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/payments/statistics")
+    public ResponseEntity<PaymentStatisticsResponse> getPaymentStatistics() {
+        return ResponseEntity.ok(paymentService.getPaymentStatistics());
     }
 
     private PaymentResponse toPaymentResponse(Payment payment) {

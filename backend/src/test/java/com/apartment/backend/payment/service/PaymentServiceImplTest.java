@@ -10,6 +10,7 @@ import com.apartment.backend.payment.repository.PaymentRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,6 +21,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -43,38 +45,156 @@ class PaymentServiceImplTest {
    @PersistenceContext
    private EntityManager entityManager;
 
-   private Long getExistingApartmentId() {
+   private Long apartmentId;
+   private Long otherApartmentId;
+   private Long receivedByUserId;
+   private List<Long> feeIds;
+
+   @BeforeEach
+   void setUp() {
+       entityManager.createNativeQuery("DELETE FROM payment_details").executeUpdate();
+       entityManager.createNativeQuery("DELETE FROM payments").executeUpdate();
+       entityManager.createNativeQuery("DELETE FROM apartment_fees").executeUpdate();
+       entityManager.createNativeQuery("DELETE FROM fees").executeUpdate();
+       entityManager.createNativeQuery("DELETE FROM apartments").executeUpdate();
+       entityManager.createNativeQuery("DELETE FROM users").executeUpdate();
+
+       receivedByUserId = insertUser(
+               "mgmt_user_fixture",
+               "mgmt.user.fixture@example.com",
+               "hashed-password",
+               "Management User Fixture",
+               "0900000001",
+               "MANAGER",
+               "ACTIVE"
+       );
+
+       apartmentId = insertApartment("A-101", 1, new BigDecimal("42.50"), "STUDIO");
+       otherApartmentId = insertApartment("A-102", 1, new BigDecimal("48.00"), "2BR");
+
+       feeIds = new ArrayList<>();
+       for (int i = 1; i <= 12; i++) {
+           Long feeId = insertFee(
+                   "Fixture Fee " + i,
+                   "MAINTENANCE",
+                   "FIXED",
+                   new BigDecimal("10000.00").multiply(BigDecimal.valueOf(i)),
+                   true,
+                   "fixture fee " + i
+           );
+           feeIds.add(feeId);
+       }
+
+       insertApartmentFee(apartmentId, feeIds.get(0), "2025-01", new BigDecimal("500000.00"), ApartmentFee.PaymentStatus.UNPAID);
+       insertApartmentFee(apartmentId, feeIds.get(1), "2025-02", new BigDecimal("150000.00"), ApartmentFee.PaymentStatus.UNPAID);
+       insertApartmentFee(apartmentId, feeIds.get(2), "2025-03", new BigDecimal("100000.00"), ApartmentFee.PaymentStatus.UNPAID);
+       insertApartmentFee(apartmentId, feeIds.get(3), "2025-04", new BigDecimal("200000.00"), ApartmentFee.PaymentStatus.PAID);
+       insertApartmentFee(otherApartmentId, feeIds.get(4), "2025-05", new BigDecimal("250000.00"), ApartmentFee.PaymentStatus.UNPAID);
+       insertApartmentFee(otherApartmentId, feeIds.get(5), "2025-06", new BigDecimal("300000.00"), ApartmentFee.PaymentStatus.PAID);
+   }
+
+   private Long insertUser(
+           String username,
+           String email,
+           String passwordHash,
+           String fullName,
+           String phone,
+           String role,
+           String status
+   ) {
+       entityManager.createNativeQuery(
+                       "INSERT INTO users (username, email, password_hash, full_name, phone, role, status) " +
+                               "VALUES (:username, :email, :passwordHash, :fullName, :phone, :role, :status)"
+               )
+               .setParameter("username", username)
+               .setParameter("email", email)
+               .setParameter("passwordHash", passwordHash)
+               .setParameter("fullName", fullName)
+               .setParameter("phone", phone)
+               .setParameter("role", role)
+               .setParameter("status", status)
+               .executeUpdate();
+
        Number result = (Number) entityManager
-               .createNativeQuery("SELECT MIN(apartment_id) FROM apartments")
+               .createNativeQuery("SELECT LAST_INSERT_ID()")
                .getSingleResult();
-       assertNotNull(result, "No apartments exist in the current test database.");
+       assertNotNull(result, "Management user fixture insert did not return an ID.");
        return result.longValue();
+   }
+
+   private Long insertApartment(String apartmentNumber, int floor, BigDecimal area, String apartmentType) {
+       entityManager.createNativeQuery(
+                       "INSERT INTO apartments (apartment_number, floor, area, apartment_type) VALUES (:number, :floor, :area, :type)"
+               )
+               .setParameter("number", apartmentNumber)
+               .setParameter("floor", floor)
+               .setParameter("area", area)
+               .setParameter("type", apartmentType)
+               .executeUpdate();
+
+       Number result = (Number) entityManager
+               .createNativeQuery("SELECT LAST_INSERT_ID()")
+               .getSingleResult();
+       assertNotNull(result, "Apartment fixture insert did not return an ID.");
+       return result.longValue();
+   }
+
+   private Long insertFee(String feeName, String feeCategory, String calculationType, BigDecimal unitPrice, boolean isActive, String description) {
+       entityManager.createNativeQuery(
+                       "INSERT INTO fees (fee_name, fee_category, calculation_type, unit_price, is_active, description) " +
+                               "VALUES (:feeName, :feeCategory, :calculationType, :unitPrice, :isActive, :description)"
+               )
+               .setParameter("feeName", feeName)
+               .setParameter("feeCategory", feeCategory)
+               .setParameter("calculationType", calculationType)
+               .setParameter("unitPrice", unitPrice)
+               .setParameter("isActive", isActive)
+               .setParameter("description", description)
+               .executeUpdate();
+
+       Number result = (Number) entityManager
+               .createNativeQuery("SELECT LAST_INSERT_ID()")
+               .getSingleResult();
+       assertNotNull(result, "Fee fixture insert did not return an ID.");
+       return result.longValue();
+   }
+
+   private Long insertApartmentFee(Long apartmentIdValue, Long feeIdValue, String feePeriod, BigDecimal amountDue, ApartmentFee.PaymentStatus status) {
+       entityManager.createNativeQuery(
+                       "INSERT INTO apartment_fees (apartment_id, fee_id, fee_period, amount_due, due_date, payment_status) " +
+                               "VALUES (:apartmentId, :feeId, :feePeriod, :amountDue, :dueDate, :paymentStatus)"
+               )
+               .setParameter("apartmentId", apartmentIdValue)
+               .setParameter("feeId", feeIdValue)
+               .setParameter("feePeriod", feePeriod)
+               .setParameter("amountDue", amountDue)
+               .setParameter("dueDate", LocalDate.now())
+               .setParameter("paymentStatus", status.name())
+               .executeUpdate();
+
+       Number result = (Number) entityManager
+               .createNativeQuery("SELECT LAST_INSERT_ID()")
+               .getSingleResult();
+       assertNotNull(result, "ApartmentFee fixture insert did not return an ID.");
+       return result.longValue();
+   }
+
+   private Long getExistingApartmentId() {
+       assertNotNull(apartmentId, "No apartment fixture was created in setUp().");
+       return apartmentId;
    }
 
    private Long getDifferentApartmentId(Long excludeApartmentId) {
-       Number result = (Number) entityManager
-               .createNativeQuery(
-                       "SELECT apartment_id FROM apartments WHERE apartment_id != :exclude ORDER BY apartment_id LIMIT 1"
-               )
-               .setParameter("exclude", excludeApartmentId)
-               .getSingleResult();
-       assertNotNull(result, "No second apartment exists for cross-apartment validation.");
-       return result.longValue();
+       Long candidate = apartmentId.equals(excludeApartmentId) ? otherApartmentId : apartmentId;
+       assertNotNull(candidate, "No second apartment fixture exists for cross-apartment validation.");
+       return candidate;
    }
 
    private List<Long> getExistingFeeIds(int count) {
-       @SuppressWarnings("unchecked")
-       List<Number> results = entityManager
-               .createNativeQuery("SELECT fee_id FROM fees ORDER BY fee_id")
-               .getResultList();
+       assertTrue(feeIds.size() >= count,
+               "Not enough fee fixture rows exist to generate valid test data.");
 
-       assertTrue(results.size() >= count,
-               "Not enough fee rows exist in the current test database to generate valid fixture data.");
-
-       return results.stream()
-               .limit(count)
-               .map(Number::longValue)
-               .collect(Collectors.toList());
+       return new ArrayList<>(feeIds.subList(0, count));
    }
 
    private ApartmentFee createApartmentFeeWithCustomReference(
@@ -137,7 +257,7 @@ class PaymentServiceImplTest {
                apartmentId,
                List.of(feeOne.getApartmentFeeId(), feeTwo.getApartmentFeeId(), feeThree.getApartmentFeeId()),
                Payment.PaymentMethod.BANK_TRANSFER,
-               1L
+                        receivedByUserId
        );
 
        entityManager.flush();
@@ -149,7 +269,7 @@ class PaymentServiceImplTest {
        assertEquals(0, new BigDecimal("750000.00").compareTo(savedPayment.getTotalAmount()));
        assertEquals(Payment.PaymentMethod.BANK_TRANSFER, savedPayment.getPaymentMethod());
        assertEquals(apartmentId, savedPayment.getApartmentId());
-       assertEquals(1L, savedPayment.getReceivedBy());
+       assertEquals(receivedByUserId, savedPayment.getReceivedBy());
        assertNotNull(savedPayment.getPaidAt());
 
        List<PaymentDetail> details = paymentDetailRepository.findByPaymentId(savedPayment.getPaymentId());
@@ -197,7 +317,7 @@ class PaymentServiceImplTest {
                        apartmentId,
                        List.of(apartmentFee.getApartmentFeeId()),
                        Payment.PaymentMethod.BANK_TRANSFER,
-                       1L
+                        receivedByUserId
                )
        );
 
@@ -231,7 +351,7 @@ class PaymentServiceImplTest {
                        apartmentId,
                        List.of(apartmentFee.getApartmentFeeId()),
                        Payment.PaymentMethod.BANK_TRANSFER,
-                       1L
+                        receivedByUserId
                )
        );
 
@@ -255,7 +375,7 @@ class PaymentServiceImplTest {
                        apartmentId,
                        List.of(missingFeeId),
                        Payment.PaymentMethod.BANK_TRANSFER,
-                       1L
+                        receivedByUserId
                )
        );
 
@@ -304,7 +424,7 @@ class PaymentServiceImplTest {
                        apartmentId,
                        List.of(feeOne.getApartmentFeeId(), feeTwo.getApartmentFeeId(), feeOne.getApartmentFeeId()),
                        Payment.PaymentMethod.BANK_TRANSFER,
-                       1L
+                        receivedByUserId
                )
        );
 
@@ -339,7 +459,7 @@ class PaymentServiceImplTest {
                        apartmentId,
                        List.of(validFee.getApartmentFeeId(), invalidFeeId),
                        Payment.PaymentMethod.BANK_TRANSFER,
-                       1L
+                        receivedByUserId
                )
        );
 
@@ -369,7 +489,7 @@ class PaymentServiceImplTest {
                        apartmentId,
                        List.of(),
                        Payment.PaymentMethod.BANK_TRANSFER,
-                       1L
+                        receivedByUserId
                )
        );
 
@@ -403,7 +523,7 @@ class PaymentServiceImplTest {
                        apartmentId,
                        apartmentFeeIds,
                        Payment.PaymentMethod.BANK_TRANSFER,
-                       1L
+                        receivedByUserId
                )
        );
 
@@ -433,7 +553,7 @@ class PaymentServiceImplTest {
                        null,
                        List.of(validFee.getApartmentFeeId()),
                        Payment.PaymentMethod.BANK_TRANSFER,
-                       1L
+                        receivedByUserId
                )
        );
 
@@ -443,7 +563,7 @@ class PaymentServiceImplTest {
                        0L,
                        List.of(validFee.getApartmentFeeId()),
                        Payment.PaymentMethod.BANK_TRANSFER,
-                       1L
+                        receivedByUserId
                )
        );
 
@@ -453,7 +573,7 @@ class PaymentServiceImplTest {
                        -1L,
                        List.of(validFee.getApartmentFeeId()),
                        Payment.PaymentMethod.BANK_TRANSFER,
-                       1L
+                        receivedByUserId
                )
        );
 
@@ -533,7 +653,7 @@ class PaymentServiceImplTest {
                        apartmentId,
                        List.of(validFee.getApartmentFeeId()),
                        null,
-                       1L
+                       receivedByUserId
                )
        );
 
@@ -573,7 +693,7 @@ class PaymentServiceImplTest {
                        apartmentId,
                        List.of(validFee.getApartmentFeeId()),
                        Payment.PaymentMethod.BANK_TRANSFER,
-                       1L
+                        receivedByUserId
                )
        );
 
@@ -613,7 +733,7 @@ class PaymentServiceImplTest {
                        apartmentId,
                        List.of(validFee.getApartmentFeeId()),
                        Payment.PaymentMethod.BANK_TRANSFER,
-                       1L
+                        receivedByUserId
                )
        );
 

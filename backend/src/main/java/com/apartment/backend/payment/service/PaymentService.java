@@ -1,5 +1,7 @@
 package com.apartment.backend.payment.service;
 
+import com.apartment.backend.payment.dto.ApartmentFeeResponse;
+import com.apartment.backend.payment.dto.PaymentStatisticsResponse;
 import com.apartment.backend.payment.entity.Payment;
 import com.apartment.backend.payment.entity.PaymentDetail;
 
@@ -21,4 +23,8 @@ public interface PaymentService {
     List<Payment> getPaymentsByReceivedBy(Long receivedBy);
 
     List<PaymentDetail> getPaymentDetailsByPaymentId(Long paymentId);
+
+    List<ApartmentFeeResponse> getApartmentFeesByApartmentId(Long apartmentId);
+
+    PaymentStatisticsResponse getPaymentStatistics();
 }
