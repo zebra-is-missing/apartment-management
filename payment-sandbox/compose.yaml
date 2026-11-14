@@ -1,0 +1,22 @@
+name: apartment-payment-sandbox
+services:
+  mysql-test:
+    image: mysql:8.0.46
+    environment:
+      MYSQL_ROOT_PASSWORD: payment-test-root
+      MYSQL_DATABASE: apartment_payment_test
+      MYSQL_USER: payment_test
+      MYSQL_PASSWORD: payment-test-only
+    ports:
+      - "127.0.0.1:3308:3306"
+    volumes:
+      - payment_test_data:/var/lib/mysql
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+volumes:
+  payment_test_data:

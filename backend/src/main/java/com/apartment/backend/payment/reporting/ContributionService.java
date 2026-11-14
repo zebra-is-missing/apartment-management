@@ -1,0 +1,55 @@
+package com.apartment.backend.payment.reporting;
+
+import com.apartment.backend.payment.entity.*;
+import com.apartment.backend.payment.repository.*;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.*;
+
+@Service
+public class ContributionService {
+    private final ApartmentFeeRepository fees;
+    private final PaymentRepository payments;
+    private final PaymentDetailRepository details;
+    private final NamedParameterJdbcTemplate jdbc;
+    public ContributionService(ApartmentFeeRepository fees, PaymentRepository payments, PaymentDetailRepository details, NamedParameterJdbcTemplate jdbc) {
+        this.fees = fees; this.payments = payments; this.details = details; this.jdbc = jdbc;
+    }
+
+    @Transactional
+    public Map<String, Object> record(ContributionRequest request) {
+        List<Long> ids = request.items().stream().map(ContributionRequest.Item::apartmentFeeId).sorted().toList();
+        if (new HashSet<>(ids).size() != ids.size()) throw new IllegalArgumentException("Khoản đóng góp bị trùng.");
+        List<ApartmentFee> obligations = fees.findAllByIdsForUpdate(ids);
+        if (obligations.size() != ids.size()) throw new IllegalArgumentException("Không tìm thấy khoản đóng góp.");
+        Map<Long, BigDecimal> amounts = new HashMap<>();
+        request.items().forEach(item -> amounts.put(item.apartmentFeeId(), item.amount()));
+        BigDecimal total = BigDecimal.ZERO;
+        for (ApartmentFee obligation : obligations) {
+            if (!request.apartmentId().equals(obligation.getApartmentId())) throw new IllegalArgumentException("Các khoản phải thuộc cùng một căn hộ.");
+            if (obligation.getPaymentStatus() != ApartmentFee.PaymentStatus.UNPAID) throw new IllegalArgumentException("Khoản này đã được ghi nhận. Vui lòng tra cứu phiếu thu.");
+            List<Map<String, Object>> types = jdbc.queryForList("SELECT fee_name, fee_category FROM fees WHERE fee_id = :id", Map.of("id", obligation.getFeeId()));
+            if (types.isEmpty()) throw new IllegalArgumentException("Không tìm thấy loại phí.");
+            Map<String, Object> type = types.get(0);
+            FeeGroup group = FeeGroup.classify((String) type.get("fee_category"), (String) type.get("fee_name"));
+            if (FeePolicy.resolve(group, (String) type.get("fee_category")) != FeePolicy.VOLUNTARY) throw new IllegalArgumentException("Chỉ ghi nhận số tiền tùy chọn cho khoản tự nguyện.");
+            BigDecimal amount = amounts.get(obligation.getApartmentFeeId());
+            if (amount == null || amount.signum() <= 0 || amount.scale() > 2 || amount.compareTo(new BigDecimal("9999999999.99")) > 0) throw new IllegalArgumentException("Số tiền đóng góp phải lớn hơn 0 và tối đa hai chữ số thập phân.");
+            total = total.add(amount);
+        }
+        if (total.compareTo(new BigDecimal("9999999999.99")) > 0) throw new IllegalArgumentException("Tổng phiếu vượt giới hạn lưu trữ.");
+        Payment payment = new Payment();
+        payment.setApartmentId(request.apartmentId()); payment.setReceivedBy(request.receivedBy());
+        payment.setPaymentMethod(request.paymentMethod()); payment.setPaidAt(LocalDateTime.now()); payment.setTotalAmount(total);
+        Payment saved = payments.save(payment);
+        for (ApartmentFee obligation : obligations) {
+            PaymentDetail detail = new PaymentDetail(); detail.setPaymentId(saved.getPaymentId());
+            detail.setApartmentFeeId(obligation.getApartmentFeeId()); detail.setAmountPaid(amounts.get(obligation.getApartmentFeeId())); details.save(detail);
+            obligation.setPaymentStatus(ApartmentFee.PaymentStatus.PAID); fees.save(obligation);
+        }
+        return Map.of("paymentId", saved.getPaymentId(), "totalAmount", total);
+    }
+}
