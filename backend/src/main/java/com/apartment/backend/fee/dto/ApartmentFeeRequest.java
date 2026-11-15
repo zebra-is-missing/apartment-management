@@ -1,6 +1,6 @@
 
 package com.apartment.backend.fee.dto;
-
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -21,7 +21,10 @@ public class ApartmentFeeRequest {
     private Long feeId;
 
     @NotBlank(message = "Fee period is required")
-    @Size(max = 20, message = "Fee period must not exceed 20 characters")
+    @Pattern(
+    regexp = "^\\d{4}-(0[1-9]|1[0-2])$",
+    message = "Fee period must have format YYYY-MM"
+)
     private String feePeriod;
 
     @NotNull(message = "Amount due is required")
