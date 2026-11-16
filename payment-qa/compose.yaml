@@ -1,0 +1,24 @@
+name: apartment-payment-qa
+services:
+  mysql-qa:
+    image: mysql:8.0.46
+    command: ["--default-time-zone=+07:00"]
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      MYSQL_ROOT_PASSWORD: payment-qa-root
+      MYSQL_DATABASE: apartment_payment_qa
+      MYSQL_USER: payment_qa
+      MYSQL_PASSWORD: payment-qa-only
+    ports:
+      - "127.0.0.1:3309:3306"
+    volumes:
+      - payment_qa_data:/var/lib/mysql
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+volumes:
+  payment_qa_data:

@@ -1,0 +1,427 @@
+{
+  "counts": {
+    "apartments": 11,
+    "fees": 10,
+    "obligations": 86,
+    "payments": 22,
+    "details": 47
+  },
+  "baseline_all": {
+    "due": "27518024.67",
+    "collected": "13010000",
+    "outstanding": "14508024.67",
+    "contributions": "1515000.00"
+  },
+  "months": {
+    "2025": {
+      "due": "760000",
+      "collected": "540000",
+      "outstanding": "220000",
+      "contributions": "0"
+    },
+    "2026": {
+      "due": "25558024.67",
+      "collected": "12470000",
+      "outstanding": "13088024.67",
+      "contributions": "1515000.00"
+    },
+    "2027": {
+      "due": "1200000",
+      "collected": "0",
+      "outstanding": "1200000",
+      "contributions": "0"
+    },
+    "2026-01": {
+      "due": "600000",
+      "collected": "600000",
+      "outstanding": "0",
+      "contributions": "0"
+    },
+    "2026-02": {
+      "due": "600000",
+      "collected": "600000",
+      "outstanding": "0",
+      "contributions": "0"
+    },
+    "2026-03": {
+      "due": "600000",
+      "collected": "600000",
+      "outstanding": "0",
+      "contributions": "0"
+    },
+    "2026-04": {
+      "due": "600000",
+      "collected": "600000",
+      "outstanding": "0",
+      "contributions": "0"
+    },
+    "2026-05": {
+      "due": "600000",
+      "collected": "600000",
+      "outstanding": "0",
+      "contributions": "0"
+    },
+    "2026-06": {
+      "due": "600000",
+      "collected": "600000",
+      "outstanding": "0",
+      "contributions": "0"
+    },
+    "2026-07": {
+      "due": "600000",
+      "collected": "600000",
+      "outstanding": "0",
+      "contributions": "0"
+    },
+    "2026-08": {
+      "due": "600000",
+      "collected": "600000",
+      "outstanding": "0",
+      "contributions": "0"
+    },
+    "2026-09": {
+      "due": "820000",
+      "collected": "600000",
+      "outstanding": "220000",
+      "contributions": "100000"
+    },
+    "2026-10": {
+      "due": "2180000",
+      "collected": "1265000",
+      "outstanding": "915000",
+      "contributions": "25000"
+    },
+    "2026-11": {
+      "due": "15348024.67",
+      "collected": "5805000",
+      "outstanding": "9543024.67",
+      "contributions": "1390000.00"
+    },
+    "2026-12": {
+      "due": "2410000",
+      "collected": "0",
+      "outstanding": "2410000",
+      "contributions": "0"
+    },
+    "2026-Q1": {
+      "due": "1800000",
+      "collected": "1800000",
+      "outstanding": "0",
+      "contributions": "0"
+    },
+    "2026-Q2": {
+      "due": "1800000",
+      "collected": "1800000",
+      "outstanding": "0",
+      "contributions": "0"
+    },
+    "2026-Q3": {
+      "due": "2020000",
+      "collected": "1800000",
+      "outstanding": "220000",
+      "contributions": "100000"
+    },
+    "2026-Q4": {
+      "due": "19938024.67",
+      "collected": "7070000",
+      "outstanding": "12868024.67",
+      "contributions": "1415000.00"
+    }
+  },
+  "apartments": {
+    "131": {
+      "due": "3240000",
+      "collected": "0",
+      "outstanding": "3240000",
+      "contributions": "0"
+    },
+    "132": {
+      "due": "3940000",
+      "collected": "1985000",
+      "outstanding": "1955000",
+      "contributions": "210000"
+    },
+    "133": {
+      "due": "3220000",
+      "collected": "3220000",
+      "outstanding": "0",
+      "contributions": "180000"
+    },
+    "134": {
+      "due": "660000",
+      "collected": "0",
+      "outstanding": "660000",
+      "contributions": "0"
+    },
+    "135": {
+      "due": "2180000",
+      "collected": "1265000",
+      "outstanding": "915000",
+      "contributions": "25000"
+    },
+    "136": {
+      "due": "6220000",
+      "collected": "6000000",
+      "outstanding": "220000",
+      "contributions": "100000"
+    },
+    "137": {
+      "due": "2410000",
+      "collected": "0",
+      "outstanding": "2410000",
+      "contributions": "0"
+    },
+    "138": {
+      "due": "760000",
+      "collected": "540000",
+      "outstanding": "220000",
+      "contributions": "0"
+    },
+    "139": {
+      "due": "0",
+      "collected": "0",
+      "outstanding": "0",
+      "contributions": "0"
+    },
+    "140": {
+      "due": "3688024.67",
+      "collected": "0",
+      "outstanding": "3688024.67",
+      "contributions": "1000000.00"
+    },
+    "141": {
+      "due": "1200000",
+      "collected": "0",
+      "outstanding": "1200000",
+      "contributions": "0"
+    }
+  },
+  "receipts": {
+    "2001": {
+      "paymentId": 2001,
+      "apartmentId": 132,
+      "paidAt": "2026-11-03 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 66,
+      "totalAmount": "595000"
+    },
+    "2002": {
+      "paymentId": 2002,
+      "apartmentId": 132,
+      "paidAt": "2026-11-05 10:30:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 67,
+      "totalAmount": "1390000"
+    },
+    "2003": {
+      "paymentId": 2003,
+      "apartmentId": 132,
+      "paidAt": "2026-11-07 14:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 68,
+      "totalAmount": "210000"
+    },
+    "2004": {
+      "paymentId": 2004,
+      "apartmentId": 133,
+      "paidAt": "2026-11-12 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 66,
+      "totalAmount": "960000"
+    },
+    "2005": {
+      "paymentId": 2005,
+      "apartmentId": 133,
+      "paidAt": "2026-11-13 09:00:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 67,
+      "totalAmount": "2260000"
+    },
+    "2006": {
+      "paymentId": 2006,
+      "apartmentId": 133,
+      "paidAt": "2026-11-13 15:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 68,
+      "totalAmount": "180000"
+    },
+    "2007": {
+      "paymentId": 2007,
+      "apartmentId": 135,
+      "paidAt": "2026-11-08 10:00:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 66,
+      "totalAmount": "850000"
+    },
+    "2008": {
+      "paymentId": 2008,
+      "apartmentId": 135,
+      "paidAt": "2026-10-28 08:30:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 67,
+      "totalAmount": "415000"
+    },
+    "2009": {
+      "paymentId": 2009,
+      "apartmentId": 135,
+      "paidAt": "2026-11-08 10:10:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 68,
+      "totalAmount": "25000"
+    },
+    "2010": {
+      "paymentId": 2010,
+      "apartmentId": 136,
+      "paidAt": "2026-09-15 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 66,
+      "totalAmount": "600000"
+    },
+    "2011": {
+      "paymentId": 2011,
+      "apartmentId": 136,
+      "paidAt": "2026-09-16 09:00:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 68,
+      "totalAmount": "100000"
+    },
+    "2012": {
+      "paymentId": 2012,
+      "apartmentId": 138,
+      "paidAt": "2026-01-05 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 67,
+      "totalAmount": "540000"
+    },
+    "2013": {
+      "paymentId": 2013,
+      "apartmentId": 140,
+      "paidAt": "2026-11-14 10:00:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 68,
+      "totalAmount": "1000000.00"
+    },
+    "2101": {
+      "paymentId": 2101,
+      "apartmentId": 136,
+      "paidAt": "2026-01-15 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 66,
+      "totalAmount": "600000"
+    },
+    "2102": {
+      "paymentId": 2102,
+      "apartmentId": 136,
+      "paidAt": "2026-02-15 09:00:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 67,
+      "totalAmount": "600000"
+    },
+    "2103": {
+      "paymentId": 2103,
+      "apartmentId": 136,
+      "paidAt": "2026-03-15 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 66,
+      "totalAmount": "600000"
+    },
+    "2104": {
+      "paymentId": 2104,
+      "apartmentId": 136,
+      "paidAt": "2026-04-15 09:00:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 67,
+      "totalAmount": "600000"
+    },
+    "2105": {
+      "paymentId": 2105,
+      "apartmentId": 136,
+      "paidAt": "2026-05-15 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 66,
+      "totalAmount": "600000"
+    },
+    "2106": {
+      "paymentId": 2106,
+      "apartmentId": 136,
+      "paidAt": "2026-06-15 09:00:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 67,
+      "totalAmount": "600000"
+    },
+    "2107": {
+      "paymentId": 2107,
+      "apartmentId": 136,
+      "paidAt": "2026-07-15 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 66,
+      "totalAmount": "600000"
+    },
+    "2108": {
+      "paymentId": 2108,
+      "apartmentId": 136,
+      "paidAt": "2026-08-15 09:00:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 67,
+      "totalAmount": "600000"
+    },
+    "2109": {
+      "paymentId": 2109,
+      "apartmentId": 136,
+      "paidAt": "2026-11-10 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 66,
+      "totalAmount": "600000"
+    }
+  },
+  "received_2026": "14525000.00",
+  "received_2026_11": "8070000.00",
+  "groups_2026_11": {
+    "SERVICE": {
+      "due": "1950000",
+      "collected": "1025000",
+      "outstanding": "925000",
+      "contributions": "0"
+    },
+    "MANAGEMENT": {
+      "due": "2730000",
+      "collected": "910000",
+      "outstanding": "1820000",
+      "contributions": "0"
+    },
+    "CONTRIBUTION": {
+      "due": "0",
+      "collected": "0",
+      "outstanding": "0",
+      "contributions": "1390000.00"
+    },
+    "PARKING": {
+      "due": "5150000",
+      "collected": "1410000",
+      "outstanding": "3740000",
+      "contributions": "0"
+    },
+    "ELECTRICITY": {
+      "due": "3984567.89",
+      "collected": "1900000",
+      "outstanding": "2084567.89",
+      "contributions": "0"
+    },
+    "WATER": {
+      "due": "653456.78",
+      "collected": "120000",
+      "outstanding": "533456.78",
+      "contributions": "0"
+    },
+    "INTERNET": {
+      "due": "880000",
+      "collected": "440000",
+      "outstanding": "440000",
+      "contributions": "0"
+    }
+  },
+  "methods_received_2026_11": {
+    "CASH": "2570000",
+    "BANK_TRANSFER": "5500000.00"
+  }
+}

@@ -1,0 +1,65 @@
+/* Short, non-blocking visual transitions. Never delay a payment or animate money values. */
+.payment-motion{--motion-ease:cubic-bezier(.16,1,.3,1);--motion-fast:150ms;--motion-panel:220ms}
+@keyframes payment-enter{from{opacity:0;translate:0 7px}to{opacity:1;translate:0 0}}
+@keyframes payment-modal-enter{from{opacity:0;scale:.97;translate:0 6px}to{opacity:1;scale:1;translate:0 0}}
+@keyframes payment-drawer-enter{from{opacity:.6;translate:24px 0}to{opacity:1;translate:0 0}}
+@keyframes payment-backdrop-enter{from{opacity:0}to{opacity:1}}
+@keyframes payment-bar-enter{from{scale:1 0}to{scale:1 1}}
+@keyframes payment-progress-enter{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes payment-donut-enter{from{stroke-dasharray:0 100}}
+.payment-motion>.page-container{animation:payment-enter 180ms var(--motion-ease) both}
+.payment-motion .metric-grid>.metric,.payment-motion .stats-grid>.stat-card{animation:payment-enter 260ms var(--motion-ease) backwards}
+.payment-motion :is(.metric-grid,.stats-grid)>:nth-child(2){animation-delay:25ms}
+.payment-motion :is(.metric-grid,.stats-grid)>:nth-child(3){animation-delay:50ms}
+.payment-motion :is(.metric-grid,.stats-grid)>:nth-child(4){animation-delay:75ms}
+.payment-motion :is(.metric-grid,.stats-grid)>:nth-child(5){animation-delay:100ms}
+.payment-motion :is(.metric-grid,.stats-grid)>:nth-child(6){animation-delay:125ms}
+.dashboard-shell :is(.nav-item,.payment-tabs a,.payment-tabs button,.report-mode,.btn,.icon-btn,.search-result){transition:background-color 150ms ease,color 150ms ease,border-color 150ms ease,box-shadow 180ms ease,translate 150ms ease}
+.payment-motion :is(.metric,.stat-card,.chart-card){transition:box-shadow 200ms ease,border-color 200ms ease}
+.dashboard-shell .sidebar{transition:width 200ms cubic-bezier(.4,0,.2,1)}
+.dashboard-shell .main-content .data-table tbody tr{transition:background-color 150ms ease,box-shadow 150ms ease}
+.dashboard-shell .workspace-field :is(input,select),.dashboard-shell .search-control{transition:border-color 150ms ease,box-shadow 150ms ease,background-color 150ms ease}
+.dashboard-shell .workspace-field :is(input,select):focus{border-color:#a89af0;box-shadow:0 0 0 3px #ede9ff80}
+.dashboard-shell .payment-tabs a.active,.dashboard-shell .payment-tabs button.active{transition:background-color 150ms ease,color 150ms ease,box-shadow 180ms ease}
+.payment-motion :is(.selected-toolbar,.checkout-card,.alert,.pending-payment){animation:payment-enter 180ms var(--motion-ease) both}
+.payment-motion .checkout-card .info-box[role=status]{animation:payment-enter 160ms ease both}
+.dashboard-shell .modal-backdrop,.dashboard-shell .drawer-backdrop{animation:payment-backdrop-enter 150ms ease both}
+.dashboard-shell .modal-card{animation:payment-modal-enter 170ms cubic-bezier(.16,1,.3,1) both;transform-origin:center}
+.dashboard-shell .detail-drawer{animation:payment-drawer-enter 220ms cubic-bezier(.16,1,.3,1) both}
+.dashboard-shell .profile-popover{animation:payment-modal-enter 150ms ease both;transform-origin:top right}
+.payment-motion .period-bar{transform-origin:bottom;animation:payment-bar-enter 550ms cubic-bezier(.16,1,.3,1) backwards;transition:height 350ms var(--motion-ease),filter 150ms ease}
+.payment-motion .period-column:nth-child(2) .period-bar{animation-delay:35ms}
+.payment-motion .period-column:nth-child(3) .period-bar{animation-delay:70ms}
+.payment-motion .period-column:nth-child(4) .period-bar{animation-delay:105ms}
+.dashboard-shell .ui-progress>span,.payment-motion .report-money-track>span{animation:payment-progress-enter 500ms cubic-bezier(.16,1,.3,1) backwards;transition:width 350ms cubic-bezier(.16,1,.3,1)}
+.payment-motion .donut-arc{animation:payment-donut-enter 650ms cubic-bezier(.16,1,.3,1) backwards;transition:stroke-width 150ms ease,filter 150ms ease}
+.motion-tip-anchor{position:relative;outline-offset:5px;border-radius:7px}
+.motion-tooltip{position:absolute;z-index:12;pointer-events:none;left:50%;bottom:calc(100% + 9px);translate:-50% 4px;opacity:0;visibility:hidden;transition:opacity 120ms ease,translate 150ms ease,visibility 120ms ease;background:white;border:1px solid #e4e9f3;box-shadow:0 10px 30px #1b24451a;color:#43516a;border-radius:13px;padding:11px 14px;width:max-content;max-width:min(260px,70vw);font-size:11px;line-height:1.7;text-align:left;font-weight:400;white-space:normal}
+.motion-tip-anchor:focus-visible>.motion-tooltip,.motion-tip-anchor:focus-within>.motion-tooltip{opacity:1;visibility:visible;translate:-50% 0}
+.dashboard-shell .period-column>.period-tooltip{bottom:65px;font-size:11px;width:220px;line-height:1.8;font-weight:400}
+.period-tooltip>strong{display:block;margin-bottom:8px;font-weight:650;color:#7c8aa0;font-size:10px;text-transform:uppercase}
+.period-tooltip>span{display:flex;justify-content:space-between;gap:16px;margin-top:5px}
+.period-tooltip b{color:#26334b;font-size:11px;font-weight:650}
+.period-column:first-child>.period-tooltip{left:0;translate:0 4px}
+.period-column:last-child>.period-tooltip{left:auto;right:0;translate:0 4px}
+.period-column:first-child:focus-visible>.period-tooltip,.period-column:last-child:focus-visible>.period-tooltip{translate:0 0}
+.payment-motion .legend-item:focus-visible{background:#f7f5ff;outline:2px solid #c5bcf6}
+@media(hover:hover) and (pointer:fine){
+ .payment-motion :is(.metric,.stat-card,.chart-card):hover{box-shadow:0 5px 20px #5145e809;border-color:#dcd7f3}
+ .dashboard-shell .btn:not(:disabled):hover{translate:0 -1px}
+ .dashboard-shell .btn:not(:disabled):active{translate:0 0;box-shadow:none}
+ .dashboard-shell .data-table tbody tr:hover{background:#faf9ff}
+ .dashboard-shell .icon-btn:hover{box-shadow:0 2px 6px #5145e80d}
+ .motion-tip-anchor:hover>.motion-tooltip{opacity:1;visibility:visible;translate:-50% 0}
+ .period-column:first-child:hover>.period-tooltip,.period-column:last-child:hover>.period-tooltip{translate:0 0}
+ .payment-motion .period-column:hover .paid-bar,.payment-motion .period-column:focus-visible .paid-bar{filter:brightness(1.12)}
+ .payment-motion .donut-arc:hover{stroke-width:21;filter:brightness(1.06)}
+ .payment-motion .legend-item:hover{background:#faf9ff;border-radius:8px}
+}
+@media(prefers-reduced-motion:reduce){
+ .dashboard-shell,.dashboard-shell *,.dashboard-shell *:before,.dashboard-shell *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+@media print{
+ .dashboard-shell *,.dashboard-shell *:before,.dashboard-shell *:after{animation:none!important;transition:none!important;translate:none!important;scale:none!important;clip-path:none!important}
+ .motion-tooltip{display:none!important}
+}
