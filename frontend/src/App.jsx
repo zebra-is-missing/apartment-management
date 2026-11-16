@@ -1,122 +1,166 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+import { useState } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+
+// Account
+import LoginPage from "./features/account/pages/LoginPage";
+import RegisterPage from "./features/account/pages/RegisterPage";
+
+// Fees
+import FeeList from "./features/fees/pages/FeeList";
+import ApartmentFeeList from "./features/fees/pages/ApartmentFeeList";
+
+// Apartment
+import ApartmentList from "./features/apartments/pages/ApartmentList";
+
+// Payment
+import FeeCollectionPage from "./features/payment/pages/FeeCollectionPage";
+import PaymentHistoryPage from "./features/payment/pages/PaymentHistoryPage";
+import PaymentStatisticsPage from "./features/payment/pages/PaymentStatisticsPage";
+import PaymentDebtPage from "./features/payment/pages/PaymentDebtPage";
+import PaymentOverviewPage from "./features/payment/pages/PaymentOverviewPage";
+import MockManagementPage from "./features/payment/pages/MockManagementPage";
+import MockSettingsPage from "./features/payment/pages/MockSettingsPage";
+
+// Layout
+import MainLayout from "./layouts/MainLayout";
+
+// Giữ nguyên giao diện và logic Fees
+function FeesPage() {
+  const [page, setPage] = useState("fees");
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
+    <div style={{ padding: "20px" }}>
+      <nav
+        style={{
+          display: "flex",
+          gap: "12px",
+          marginBottom: "24px",
+        }}
+      >
         <button
           type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+          onClick={() => setPage("fees")}
+          disabled={page === "fees"}
         >
-          Count is {count}
+          Quản lý loại phí
         </button>
-      </section>
 
-      <div className="ticks"></div>
+        <button
+          type="button"
+          onClick={() => setPage("apartmentFees")}
+          disabled={page === "apartmentFees"}
+        >
+          Quản lý khoản thu
+        </button>
+      </nav>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      {page === "fees" ? <FeeList /> : <ApartmentFeeList />}
+    </div>
+  );
 }
 
-export default App
+export default function App() {
+  const [currentAccount, setCurrentAccount] = useState(null);
+
+  function handleLogout() {
+    setCurrentAccount(null);
+  }
+
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Account - không hiển thị sidebar */}
+        <Route
+          path="/login"
+          element={<LoginPage onLogin={setCurrentAccount} />}
+        />
+
+        <Route
+          path="/register"
+          element={<RegisterPage />}
+        />
+
+        {/* Layout chính */}
+        <Route
+          path="/"
+          element={
+            <MainLayout
+              account={currentAccount}
+              onLogout={handleLogout}
+            />
+          }
+        >
+          {/* Home */}
+          <Route index element={<PaymentOverviewPage home />} />
+
+          {/* Fees */}
+          <Route path="fees" element={<FeesPage />} />
+
+          {/* Payment */}
+          <Route
+            path="payments"
+            element={<PaymentOverviewPage />}
+          />
+          <Route
+            path="payments/fees"
+            element={<FeeCollectionPage />}
+          />
+          <Route
+            path="payments/collect"
+            element={<FeeCollectionPage />}
+          />
+          <Route
+            path="payments/debts"
+            element={<PaymentDebtPage />}
+          />
+          <Route
+            path="payments/history"
+            element={<PaymentHistoryPage />}
+          />
+          <Route
+            path="payments/statistics"
+            element={<PaymentStatisticsPage />}
+          />
+
+          {/* Apartment - dữ liệu thật */}
+          <Route
+            path="apartments"
+            element={<ApartmentList />}
+          />
+
+          {/* Residents - mô phỏng */}
+          <Route
+            path="residents"
+            element={
+              <MockManagementPage
+                key="residents"
+                kind="residents"
+              />
+            }
+          />
+
+          {/* Settings */}
+          <Route
+            path="settings"
+            element={<MockSettingsPage />}
+          />
+
+          {/* Reports */}
+          <Route
+            path="reports"
+            element={<PaymentStatisticsPage />}
+          />
+
+          {/* Fallback */}
+          <Route
+            path="*"
+            element={
+              <Navigate to="/payments/collect" replace />
+            }
+          />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  );
+}
