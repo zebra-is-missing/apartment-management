@@ -2,9 +2,16 @@
 import { useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
+// Account
+import LoginPage from "./features/account/pages/LoginPage";
+import RegisterPage from "./features/account/pages/RegisterPage";
+
 // Fees
 import FeeList from "./features/fees/pages/FeeList";
 import ApartmentFeeList from "./features/fees/pages/ApartmentFeeList";
+
+// Apartment
+import ApartmentList from "./features/apartments/pages/ApartmentList";
 
 // Payment
 import FeeCollectionPage from "./features/payment/pages/FeeCollectionPage";
@@ -48,48 +55,81 @@ function FeesPage() {
         </button>
       </nav>
 
-      {page === "fees" ? (
-        <FeeList />
-      ) : (
-        <ApartmentFeeList />
-      )}
+      {page === "fees" ? <FeeList /> : <ApartmentFeeList />}
     </div>
   );
 }
 
-// App chính
 export default function App() {
+  const [currentAccount, setCurrentAccount] = useState(null);
+
+  function handleLogout() {
+    setCurrentAccount(null);
+  }
+
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<MainLayout />}>
+        {/* Account - không hiển thị sidebar */}
+        <Route
+          path="/login"
+          element={<LoginPage onLogin={setCurrentAccount} />}
+        />
+
+        <Route
+          path="/register"
+          element={<RegisterPage />}
+        />
+
+        {/* Layout chính */}
+        <Route
+          path="/"
+          element={
+            <MainLayout
+              account={currentAccount}
+              onLogout={handleLogout}
+            />
+          }
+        >
           {/* Home */}
           <Route index element={<PaymentOverviewPage home />} />
 
-          {/* Fees - giữ nguyên cả 2 trang và nút chuyển */}
+          {/* Fees */}
           <Route path="fees" element={<FeesPage />} />
 
           {/* Payment */}
-          <Route path="payments" element={<PaymentOverviewPage />} />
-          <Route path="payments/fees" element={<FeeCollectionPage />} />
-          <Route path="payments/collect" element={<FeeCollectionPage />} />
-          <Route path="payments/debts" element={<PaymentDebtPage />} />
-          <Route path="payments/history" element={<PaymentHistoryPage />} />
+          <Route
+            path="payments"
+            element={<PaymentOverviewPage />}
+          />
+          <Route
+            path="payments/fees"
+            element={<FeeCollectionPage />}
+          />
+          <Route
+            path="payments/collect"
+            element={<FeeCollectionPage />}
+          />
+          <Route
+            path="payments/debts"
+            element={<PaymentDebtPage />}
+          />
+          <Route
+            path="payments/history"
+            element={<PaymentHistoryPage />}
+          />
           <Route
             path="payments/statistics"
             element={<PaymentStatisticsPage />}
           />
 
-          {/* Management */}
+          {/* Apartment - dữ liệu thật */}
           <Route
             path="apartments"
-            element={
-              <MockManagementPage
-                key="apartments"
-                kind="apartments"
-              />
-            }
+            element={<ApartmentList />}
           />
+
+          {/* Residents - mô phỏng */}
           <Route
             path="residents"
             element={
@@ -101,15 +141,23 @@ export default function App() {
           />
 
           {/* Settings */}
-          <Route path="settings" element={<MockSettingsPage />} />
+          <Route
+            path="settings"
+            element={<MockSettingsPage />}
+          />
 
           {/* Reports */}
-          <Route path="reports" element={<PaymentStatisticsPage />} />
+          <Route
+            path="reports"
+            element={<PaymentStatisticsPage />}
+          />
 
           {/* Fallback */}
           <Route
             path="*"
-            element={<Navigate to="/payments/collect" replace />}
+            element={
+              <Navigate to="/payments/collect" replace />
+            }
           />
         </Route>
       </Routes>
