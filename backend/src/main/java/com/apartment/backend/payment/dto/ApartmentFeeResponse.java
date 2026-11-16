@@ -1,7 +1,4 @@
 package com.apartment.backend.payment.dto;
-
-import com.apartment.backend.payment.entity.ApartmentFee;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -13,14 +10,14 @@ public class ApartmentFeeResponse {
     private String feePeriod;
     private BigDecimal amountDue;
     private LocalDate dueDate;
-    private ApartmentFee.PaymentStatus paymentStatus;
+    private String paymentStatus;
 
     public ApartmentFeeResponse() {
     }
 
     public ApartmentFeeResponse(Long apartmentFeeId, Long apartmentId, Long feeId,
                                String feePeriod, BigDecimal amountDue, LocalDate dueDate,
-                               ApartmentFee.PaymentStatus paymentStatus) {
+                               String paymentStatus) {
         this.apartmentFeeId = apartmentFeeId;
         this.apartmentId = apartmentId;
         this.feeId = feeId;
@@ -78,11 +75,11 @@ public class ApartmentFeeResponse {
         this.dueDate = dueDate;
     }
 
-    public ApartmentFee.PaymentStatus getPaymentStatus() {
+    public String getPaymentStatus() {
         return paymentStatus;
     }
 
-    public void setPaymentStatus(ApartmentFee.PaymentStatus paymentStatus) {
+    public void setPaymentStatus(String paymentStatus) {
         this.paymentStatus = paymentStatus;
     }
 }

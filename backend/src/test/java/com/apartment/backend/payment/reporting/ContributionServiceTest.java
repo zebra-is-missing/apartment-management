@@ -10,6 +10,8 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import com.apartment.backend.fee.entity.ApartmentFee;
+import com.apartment.backend.fee.repository.ApartmentFeeRepository;
 
 class ContributionServiceTest {
     @Test void recordsActualVoluntaryAmountWithoutChangingSuggestedAmount() {
@@ -18,7 +20,7 @@ class ContributionServiceTest {
         PaymentDetailRepository details = mock(PaymentDetailRepository.class);
         NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
         ApartmentFee fee = new ApartmentFee(); fee.setApartmentFeeId(1003L); fee.setApartmentId(131L); fee.setFeeId(783L);
-        fee.setAmountDue(new BigDecimal("50000")); fee.setPaymentStatus(ApartmentFee.PaymentStatus.UNPAID);
+        fee.setAmountDue(new BigDecimal("50000")); fee.setPaymentStatus("UNPAID");
         when(fees.findAllByIdsForUpdate(List.of(1003L))).thenReturn(List.of(fee));
         when(jdbc.queryForList(anyString(), anyMap())).thenReturn(List.of(new HashMap<>(Map.of("fee_name", "Quỹ vì người nghèo", "fee_category", "VOLUNTARY"))));
         when(payments.save(any(Payment.class))).thenAnswer(call -> { Payment p = call.getArgument(0); p.setPaymentId(2003L); return p; });
@@ -29,7 +31,7 @@ class ContributionServiceTest {
         verify(details).save(captured.capture());
         assertEquals(new BigDecimal("123456.50"), captured.getValue().getAmountPaid());
         assertEquals(new BigDecimal("50000"), fee.getAmountDue());
-        assertEquals(ApartmentFee.PaymentStatus.PAID, fee.getPaymentStatus());
+        assertEquals("PAID", fee.getPaymentStatus());
         // A second submission cannot create another receipt for the same obligation.
         assertThrows(IllegalArgumentException.class, () -> service.record(new ContributionRequest(131L, 66L, Payment.PaymentMethod.CASH, List.of(new ContributionRequest.Item(1003L, new BigDecimal("123456.50"))))));
         verify(payments, times(1)).save(any(Payment.class));

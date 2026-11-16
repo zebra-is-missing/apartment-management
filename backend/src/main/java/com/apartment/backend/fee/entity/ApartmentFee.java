@@ -1,14 +1,6 @@
-package com.apartment.backend.payment.entity;
+package com.apartment.backend.fee.entity;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-
+import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -36,17 +28,10 @@ public class ApartmentFee {
     @Column(name = "due_date", nullable = false)
     private LocalDate dueDate;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "payment_status", nullable = false, length = 20, columnDefinition = "VARCHAR(20) DEFAULT 'UNPAID'")
-    private PaymentStatus paymentStatus = PaymentStatus.UNPAID;
+    @Column(name = "payment_status", nullable = false, length = 20)
+    private String paymentStatus = "UNPAID";
 
-    public enum PaymentStatus {
-        UNPAID,
-        PAID
-    }
-
-    public ApartmentFee() {
-    }
+    // Getters and Setters
 
     public Long getApartmentFeeId() {
         return apartmentFeeId;
@@ -96,11 +81,11 @@ public class ApartmentFee {
         this.dueDate = dueDate;
     }
 
-    public PaymentStatus getPaymentStatus() {
+    public String getPaymentStatus() {
         return paymentStatus;
     }
 
-    public void setPaymentStatus(PaymentStatus paymentStatus) {
+    public void setPaymentStatus(String paymentStatus) {
         this.paymentStatus = paymentStatus;
     }
 }

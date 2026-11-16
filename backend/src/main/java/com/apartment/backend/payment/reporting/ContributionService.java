@@ -1,10 +1,17 @@
 package com.apartment.backend.payment.reporting;
 
-import com.apartment.backend.payment.entity.*;
-import com.apartment.backend.payment.repository.*;
+import com.apartment.backend.fee.entity.ApartmentFee;
+import com.apartment.backend.fee.repository.ApartmentFeeRepository;
+
+import com.apartment.backend.payment.entity.Payment;
+import com.apartment.backend.payment.entity.PaymentDetail;
+import com.apartment.backend.payment.repository.PaymentRepository;
+import com.apartment.backend.payment.repository.PaymentDetailRepository;
+
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -30,7 +37,7 @@ public class ContributionService {
         BigDecimal total = BigDecimal.ZERO;
         for (ApartmentFee obligation : obligations) {
             if (!request.apartmentId().equals(obligation.getApartmentId())) throw new IllegalArgumentException("Các khoản phải thuộc cùng một căn hộ.");
-            if (obligation.getPaymentStatus() != ApartmentFee.PaymentStatus.UNPAID) throw new IllegalArgumentException("Khoản này đã được ghi nhận. Vui lòng tra cứu phiếu thu.");
+            if (!"UNPAID".equals(obligation.getPaymentStatus())) throw new IllegalArgumentException("Khoản này đã được ghi nhận. Vui lòng tra cứu phiếu thu.");
             List<Map<String, Object>> types = jdbc.queryForList("SELECT fee_name, fee_category FROM fees WHERE fee_id = :id", Map.of("id", obligation.getFeeId()));
             if (types.isEmpty()) throw new IllegalArgumentException("Không tìm thấy loại phí.");
             Map<String, Object> type = types.get(0);
@@ -48,7 +55,7 @@ public class ContributionService {
         for (ApartmentFee obligation : obligations) {
             PaymentDetail detail = new PaymentDetail(); detail.setPaymentId(saved.getPaymentId());
             detail.setApartmentFeeId(obligation.getApartmentFeeId()); detail.setAmountPaid(amounts.get(obligation.getApartmentFeeId())); details.save(detail);
-            obligation.setPaymentStatus(ApartmentFee.PaymentStatus.PAID); fees.save(obligation);
+            obligation.setPaymentStatus("PAID");fees.save(obligation);
         }
         return Map.of("paymentId", saved.getPaymentId(), "totalAmount", total);
     }

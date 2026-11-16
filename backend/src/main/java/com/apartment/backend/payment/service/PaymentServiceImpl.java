@@ -2,10 +2,10 @@ package com.apartment.backend.payment.service;
 
 import com.apartment.backend.payment.dto.ApartmentFeeResponse;
 import com.apartment.backend.payment.dto.PaymentStatisticsResponse;
-import com.apartment.backend.payment.entity.ApartmentFee;
+import com.apartment.backend.fee.entity.ApartmentFee;
 import com.apartment.backend.payment.entity.Payment;
 import com.apartment.backend.payment.entity.PaymentDetail;
-import com.apartment.backend.payment.repository.ApartmentFeeRepository;
+import com.apartment.backend.fee.repository.ApartmentFeeRepository;
 import com.apartment.backend.payment.repository.PaymentDetailRepository;
 import com.apartment.backend.payment.repository.PaymentRepository;
 import org.springframework.stereotype.Service;
@@ -103,11 +103,11 @@ public Payment confirmPayment(
                );
            }
 
-           if (apartmentFee.getPaymentStatus() != ApartmentFee.PaymentStatus.UNPAID) {
-               throw new IllegalArgumentException(
-                       "Apartment fee with id " + apartmentFeeId + " is not unpaid."
-               );
-           }
+           if (!"UNPAID".equals(apartmentFee.getPaymentStatus())) {
+    throw new IllegalArgumentException(
+        "Apartment fee with id " + apartmentFeeId + " is not unpaid."
+    );
+}
 
            if (apartmentFee.getAmountDue() == null
                    || apartmentFee.getAmountDue().compareTo(BigDecimal.ZERO) <= 0) {
@@ -139,8 +139,8 @@ public Payment confirmPayment(
 
            paymentDetailRepository.save(paymentDetail);
 
-           apartmentFee.setPaymentStatus(ApartmentFee.PaymentStatus.PAID);
-           apartmentFeeRepository.save(apartmentFee);
+           apartmentFee.setPaymentStatus("PAID");
+apartmentFeeRepository.save(apartmentFee);
     }
 
     return savedPayment;
@@ -189,19 +189,36 @@ public List<ApartmentFeeResponse> getApartmentFeesByApartmentId(Long apartmentId
                .toList();
 }
 
+
 @Override
 @Transactional(readOnly = true)
 public PaymentStatisticsResponse getPaymentStatistics() {
-    BigDecimal totalAmountDue = apartmentFeeRepository.sumTotalAmountDue();
-    BigDecimal totalCollected = apartmentFeeRepository.sumAmountDueByStatus(ApartmentFee.PaymentStatus.PAID);
-    BigDecimal totalOutstanding = apartmentFeeRepository.sumAmountDueByStatus(ApartmentFee.PaymentStatus.UNPAID);
 
-    BigDecimal safeTotalAmountDue = totalAmountDue == null ? BigDecimal.ZERO : totalAmountDue;
-    BigDecimal safeTotalCollected = totalCollected == null ? BigDecimal.ZERO : totalCollected;
-    BigDecimal safeTotalOutstanding = totalOutstanding == null ? BigDecimal.ZERO : totalOutstanding;
+    BigDecimal totalAmountDue =
+            apartmentFeeRepository.sumTotalAmountDue();
 
-    return new PaymentStatisticsResponse(safeTotalAmountDue, safeTotalCollected, safeTotalOutstanding);
+    BigDecimal totalCollected =
+            apartmentFeeRepository.sumAmountDueByStatus("PAID");
+
+    BigDecimal totalOutstanding =
+            apartmentFeeRepository.sumAmountDueByStatus("UNPAID");
+
+    BigDecimal safeTotalAmountDue =
+            totalAmountDue == null ? BigDecimal.ZERO : totalAmountDue;
+
+    BigDecimal safeTotalCollected =
+            totalCollected == null ? BigDecimal.ZERO : totalCollected;
+
+    BigDecimal safeTotalOutstanding =
+            totalOutstanding == null ? BigDecimal.ZERO : totalOutstanding;
+
+    return new PaymentStatisticsResponse(
+            safeTotalAmountDue,
+            safeTotalCollected,
+            safeTotalOutstanding
+    );
 }
+
 
 private ApartmentFeeResponse toApartmentFeeResponse(ApartmentFee apartmentFee) {
     return new ApartmentFeeResponse(
