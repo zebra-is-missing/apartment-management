@@ -1,0 +1,1479 @@
+{
+  "fees": [
+    [
+      781,
+      "Phí dịch vụ chung cư",
+      "MANDATORY",
+      "PER_AREA",
+      "5000",
+      "SERVICE"
+    ],
+    [
+      782,
+      "Phí quản lý chung cư",
+      "MANDATORY",
+      "PER_AREA",
+      "7000",
+      "MANAGEMENT"
+    ],
+    [
+      783,
+      "Quỹ vì người nghèo",
+      "VOLUNTARY",
+      "FIXED",
+      "50000",
+      "CONTRIBUTION"
+    ],
+    [
+      784,
+      "Quỹ biển đảo",
+      "VOLUNTARY",
+      "FIXED",
+      "0",
+      "CONTRIBUTION"
+    ],
+    [
+      785,
+      "Quỹ từ thiện",
+      "VOLUNTARY",
+      "FIXED",
+      "100000",
+      "CONTRIBUTION"
+    ],
+    [
+      786,
+      "Phí gửi xe máy",
+      "MANDATORY",
+      "PER_VEHICLE",
+      "70000",
+      "PARKING"
+    ],
+    [
+      787,
+      "Phí gửi ô tô",
+      "MANDATORY",
+      "PER_VEHICLE",
+      "1200000",
+      "PARKING"
+    ],
+    [
+      788,
+      "Phí điện",
+      "MANDATORY",
+      "INVOICE",
+      "0",
+      "ELECTRICITY"
+    ],
+    [
+      789,
+      "Phí nước",
+      "MANDATORY",
+      "INVOICE",
+      "0",
+      "WATER"
+    ],
+    [
+      790,
+      "Phí Internet",
+      "MANDATORY",
+      "INVOICE",
+      "0",
+      "INTERNET"
+    ]
+  ],
+  "apartments": [
+    [
+      131,
+      "A101",
+      60
+    ],
+    [
+      132,
+      "A102",
+      75
+    ],
+    [
+      133,
+      "A201",
+      80
+    ],
+    [
+      134,
+      "A202",
+      55
+    ],
+    [
+      135,
+      "B101",
+      65
+    ],
+    [
+      136,
+      "B102",
+      50
+    ],
+    [
+      137,
+      "C101",
+      90
+    ],
+    [
+      138,
+      "C102",
+      45
+    ],
+    [
+      139,
+      "D101",
+      50
+    ],
+    [
+      140,
+      "D102",
+      70
+    ],
+    [
+      141,
+      "E101",
+      100
+    ]
+  ],
+  "collectors": [
+    [
+      66,
+      "Nguyễn Lan Anh"
+    ],
+    [
+      67,
+      "Trần Minh Đức"
+    ],
+    [
+      68,
+      "Lê Thu Hà"
+    ]
+  ],
+  "obligations": [
+    {
+      "apartmentFeeId": 1001,
+      "apartmentId": 131,
+      "feeId": 781,
+      "feePeriod": "2026-11",
+      "amountDue": "300000",
+      "due": "REL:-7",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1002,
+      "apartmentId": 131,
+      "feeId": 782,
+      "feePeriod": "2026-11",
+      "amountDue": "420000",
+      "due": "REL:10",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1003,
+      "apartmentId": 131,
+      "feeId": 786,
+      "feePeriod": "2026-11",
+      "amountDue": "70000",
+      "due": "REL:0",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1004,
+      "apartmentId": 131,
+      "feeId": 787,
+      "feePeriod": "2026-11",
+      "amountDue": "1200000",
+      "due": "REL:15",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1005,
+      "apartmentId": 131,
+      "feeId": 788,
+      "feePeriod": "2026-11",
+      "amountDue": "850000",
+      "due": "REL:-2",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1006,
+      "apartmentId": 131,
+      "feeId": 789,
+      "feePeriod": "2026-11",
+      "amountDue": "180000",
+      "due": "REL:5",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1007,
+      "apartmentId": 131,
+      "feeId": 790,
+      "feePeriod": "2026-11",
+      "amountDue": "220000",
+      "due": "REL:10",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1008,
+      "apartmentId": 131,
+      "feeId": 783,
+      "feePeriod": "2026-11",
+      "amountDue": "50000",
+      "due": "2020-01-01",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1009,
+      "apartmentId": 131,
+      "feeId": 784,
+      "feePeriod": "2026-11",
+      "amountDue": "0",
+      "due": "2020-01-01",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1010,
+      "apartmentId": 131,
+      "feeId": 785,
+      "feePeriod": "2026-11",
+      "amountDue": "100000",
+      "due": "2020-01-01",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1011,
+      "apartmentId": 132,
+      "feeId": 781,
+      "feePeriod": "2026-11",
+      "amountDue": "375000",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "375000"
+    },
+    {
+      "apartmentFeeId": 1012,
+      "apartmentId": 132,
+      "feeId": 782,
+      "feePeriod": "2026-11",
+      "amountDue": "525000",
+      "due": "REL:-3",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1013,
+      "apartmentId": 132,
+      "feeId": 786,
+      "feePeriod": "2026-11",
+      "amountDue": "140000",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "140000"
+    },
+    {
+      "apartmentFeeId": 1014,
+      "apartmentId": 132,
+      "feeId": 787,
+      "feePeriod": "2026-11",
+      "amountDue": "1200000",
+      "due": "REL:20",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1015,
+      "apartmentId": 132,
+      "feeId": 788,
+      "feePeriod": "2026-11",
+      "amountDue": "1250000",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "1250000"
+    },
+    {
+      "apartmentFeeId": 1016,
+      "apartmentId": 132,
+      "feeId": 789,
+      "feePeriod": "2026-11",
+      "amountDue": "230000",
+      "due": "REL:0",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1017,
+      "apartmentId": 132,
+      "feeId": 790,
+      "feePeriod": "2026-11",
+      "amountDue": "220000",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "220000"
+    },
+    {
+      "apartmentFeeId": 1018,
+      "apartmentId": 132,
+      "feeId": 783,
+      "feePeriod": "2026-11",
+      "amountDue": "50000",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "10000"
+    },
+    {
+      "apartmentFeeId": 1019,
+      "apartmentId": 132,
+      "feeId": 784,
+      "feePeriod": "2026-11",
+      "amountDue": "0",
+      "due": "2026-11-20",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1020,
+      "apartmentId": 132,
+      "feeId": 785,
+      "feePeriod": "2026-11",
+      "amountDue": "100000",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "200000"
+    },
+    {
+      "apartmentFeeId": 1021,
+      "apartmentId": 133,
+      "feeId": 781,
+      "feePeriod": "2026-11",
+      "amountDue": "400000",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "400000"
+    },
+    {
+      "apartmentFeeId": 1022,
+      "apartmentId": 133,
+      "feeId": 782,
+      "feePeriod": "2026-11",
+      "amountDue": "560000",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "560000"
+    },
+    {
+      "apartmentFeeId": 1023,
+      "apartmentId": 133,
+      "feeId": 786,
+      "feePeriod": "2026-11",
+      "amountDue": "70000",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "70000"
+    },
+    {
+      "apartmentFeeId": 1024,
+      "apartmentId": 133,
+      "feeId": 787,
+      "feePeriod": "2026-11",
+      "amountDue": "1200000",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "1200000"
+    },
+    {
+      "apartmentFeeId": 1025,
+      "apartmentId": 133,
+      "feeId": 788,
+      "feePeriod": "2026-11",
+      "amountDue": "650000",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "650000"
+    },
+    {
+      "apartmentFeeId": 1026,
+      "apartmentId": 133,
+      "feeId": 789,
+      "feePeriod": "2026-11",
+      "amountDue": "120000",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "120000"
+    },
+    {
+      "apartmentFeeId": 1027,
+      "apartmentId": 133,
+      "feeId": 790,
+      "feePeriod": "2026-11",
+      "amountDue": "220000",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "220000"
+    },
+    {
+      "apartmentFeeId": 1028,
+      "apartmentId": 133,
+      "feeId": 783,
+      "feePeriod": "2026-11",
+      "amountDue": "50000",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "50000"
+    },
+    {
+      "apartmentFeeId": 1029,
+      "apartmentId": 133,
+      "feeId": 784,
+      "feePeriod": "2026-11",
+      "amountDue": "0",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "30000"
+    },
+    {
+      "apartmentFeeId": 1030,
+      "apartmentId": 133,
+      "feeId": 785,
+      "feePeriod": "2026-11",
+      "amountDue": "100000",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "100000"
+    },
+    {
+      "apartmentFeeId": 1031,
+      "apartmentId": 134,
+      "feeId": 781,
+      "feePeriod": "2026-11",
+      "amountDue": "275000",
+      "due": "REL:15",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1032,
+      "apartmentId": 134,
+      "feeId": 782,
+      "feePeriod": "2026-11",
+      "amountDue": "385000",
+      "due": "REL:15",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1033,
+      "apartmentId": 134,
+      "feeId": 783,
+      "feePeriod": "2026-11",
+      "amountDue": "50000",
+      "due": "2020-01-01",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1034,
+      "apartmentId": 134,
+      "feeId": 784,
+      "feePeriod": "2026-11",
+      "amountDue": "0",
+      "due": "2020-01-01",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1035,
+      "apartmentId": 134,
+      "feeId": 785,
+      "feePeriod": "2026-11",
+      "amountDue": "100000",
+      "due": "2020-01-01",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1036,
+      "apartmentId": 135,
+      "feeId": 781,
+      "feePeriod": "2026-10",
+      "amountDue": "325000",
+      "due": "2026-10-20",
+      "status": "PAID",
+      "actual": "325000"
+    },
+    {
+      "apartmentFeeId": 1037,
+      "apartmentId": 135,
+      "feeId": 782,
+      "feePeriod": "2026-10",
+      "amountDue": "455000",
+      "due": "2026-10-20",
+      "status": "PAID",
+      "actual": "455000"
+    },
+    {
+      "apartmentFeeId": 1038,
+      "apartmentId": 135,
+      "feeId": 786,
+      "feePeriod": "2026-10",
+      "amountDue": "70000",
+      "due": "2026-10-20",
+      "status": "PAID",
+      "actual": "70000"
+    },
+    {
+      "apartmentFeeId": 1039,
+      "apartmentId": 135,
+      "feeId": 788,
+      "feePeriod": "2026-10",
+      "amountDue": "915000",
+      "due": "2026-10-20",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1040,
+      "apartmentId": 135,
+      "feeId": 789,
+      "feePeriod": "2026-10",
+      "amountDue": "195000",
+      "due": "2026-10-20",
+      "status": "PAID",
+      "actual": "195000"
+    },
+    {
+      "apartmentFeeId": 1041,
+      "apartmentId": 135,
+      "feeId": 790,
+      "feePeriod": "2026-10",
+      "amountDue": "220000",
+      "due": "2026-10-20",
+      "status": "PAID",
+      "actual": "220000"
+    },
+    {
+      "apartmentFeeId": 1042,
+      "apartmentId": 135,
+      "feeId": 783,
+      "feePeriod": "2026-10",
+      "amountDue": "50000",
+      "due": "2026-10-20",
+      "status": "PAID",
+      "actual": "25000"
+    },
+    {
+      "apartmentFeeId": 1043,
+      "apartmentId": 135,
+      "feeId": 784,
+      "feePeriod": "Đợt biển đảo 2026",
+      "amountDue": "0",
+      "due": "2026-10-20",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1044,
+      "apartmentId": 136,
+      "feeId": 781,
+      "feePeriod": "2026-09",
+      "amountDue": "250000",
+      "due": "2026-09-20",
+      "status": "PAID",
+      "actual": "250000"
+    },
+    {
+      "apartmentFeeId": 1045,
+      "apartmentId": 136,
+      "feeId": 782,
+      "feePeriod": "2026-09",
+      "amountDue": "350000",
+      "due": "2026-09-20",
+      "status": "PAID",
+      "actual": "350000"
+    },
+    {
+      "apartmentFeeId": 1046,
+      "apartmentId": 136,
+      "feeId": 790,
+      "feePeriod": "2026-09",
+      "amountDue": "220000",
+      "due": "2026-09-20",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1047,
+      "apartmentId": 136,
+      "feeId": 785,
+      "feePeriod": "2026-09",
+      "amountDue": "100000",
+      "due": "2026-09-20",
+      "status": "PAID",
+      "actual": "100000"
+    },
+    {
+      "apartmentFeeId": 1048,
+      "apartmentId": 137,
+      "feeId": 781,
+      "feePeriod": "2026-12",
+      "amountDue": "450000",
+      "due": "REL:40",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1049,
+      "apartmentId": 137,
+      "feeId": 782,
+      "feePeriod": "2026-12",
+      "amountDue": "630000",
+      "due": "REL:40",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1050,
+      "apartmentId": 137,
+      "feeId": 788,
+      "feePeriod": "2026-12",
+      "amountDue": "900000",
+      "due": "REL:40",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1051,
+      "apartmentId": 137,
+      "feeId": 789,
+      "feePeriod": "2026-12",
+      "amountDue": "210000",
+      "due": "REL:40",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1052,
+      "apartmentId": 137,
+      "feeId": 790,
+      "feePeriod": "2026-12",
+      "amountDue": "220000",
+      "due": "REL:40",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1053,
+      "apartmentId": 137,
+      "feeId": 783,
+      "feePeriod": "2026-12",
+      "amountDue": "50000",
+      "due": "REL:40",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1054,
+      "apartmentId": 138,
+      "feeId": 781,
+      "feePeriod": "2025-12",
+      "amountDue": "225000",
+      "due": "2025-12-20",
+      "status": "PAID",
+      "actual": "225000"
+    },
+    {
+      "apartmentFeeId": 1055,
+      "apartmentId": 138,
+      "feeId": 782,
+      "feePeriod": "2025-12",
+      "amountDue": "315000",
+      "due": "2025-12-20",
+      "status": "PAID",
+      "actual": "315000"
+    },
+    {
+      "apartmentFeeId": 1056,
+      "apartmentId": 138,
+      "feeId": 790,
+      "feePeriod": "2025-12",
+      "amountDue": "220000",
+      "due": "2025-12-20",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1057,
+      "apartmentId": 140,
+      "feeId": 781,
+      "feePeriod": "2026-11",
+      "amountDue": "350000",
+      "due": "REL:0",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1058,
+      "apartmentId": 140,
+      "feeId": 782,
+      "feePeriod": "2026-11",
+      "amountDue": "490000",
+      "due": "REL:-1",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1059,
+      "apartmentId": 140,
+      "feeId": 786,
+      "feePeriod": "2026-11",
+      "amountDue": "70000",
+      "due": "REL:10",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1060,
+      "apartmentId": 140,
+      "feeId": 787,
+      "feePeriod": "2026-11",
+      "amountDue": "1200000",
+      "due": "REL:30",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1061,
+      "apartmentId": 140,
+      "feeId": 788,
+      "feePeriod": "2026-11",
+      "amountDue": "1234567.89",
+      "due": "REL:-5",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1062,
+      "apartmentId": 140,
+      "feeId": 789,
+      "feePeriod": "2026-11",
+      "amountDue": "123456.78",
+      "due": "REL:3",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1063,
+      "apartmentId": 140,
+      "feeId": 790,
+      "feePeriod": "2026-11",
+      "amountDue": "220000",
+      "due": "REL:5",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1064,
+      "apartmentId": 140,
+      "feeId": 783,
+      "feePeriod": "2026-11",
+      "amountDue": "1",
+      "due": "2020-01-01",
+      "status": "PAID",
+      "actual": "0.01"
+    },
+    {
+      "apartmentFeeId": 1065,
+      "apartmentId": 140,
+      "feeId": 784,
+      "feePeriod": "2026-11",
+      "amountDue": "0",
+      "due": "2020-01-01",
+      "status": "PAID",
+      "actual": "999999.99"
+    },
+    {
+      "apartmentFeeId": 1066,
+      "apartmentId": 140,
+      "feeId": 785,
+      "feePeriod": "2026-11",
+      "amountDue": "0",
+      "due": "2020-01-01",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1067,
+      "apartmentId": 141,
+      "feeId": 781,
+      "feePeriod": "2027-01",
+      "amountDue": "500000",
+      "due": "2027-01-20",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1068,
+      "apartmentId": 141,
+      "feeId": 782,
+      "feePeriod": "2027-01",
+      "amountDue": "700000",
+      "due": "2027-01-20",
+      "status": "UNPAID",
+      "actual": "0"
+    },
+    {
+      "apartmentFeeId": 1069,
+      "apartmentId": 136,
+      "feeId": 781,
+      "feePeriod": "2026-01",
+      "amountDue": "250000",
+      "due": "2026-01-20",
+      "status": "PAID",
+      "actual": "250000"
+    },
+    {
+      "apartmentFeeId": 1070,
+      "apartmentId": 136,
+      "feeId": 782,
+      "feePeriod": "2026-01",
+      "amountDue": "350000",
+      "due": "2026-01-20",
+      "status": "PAID",
+      "actual": "350000"
+    },
+    {
+      "apartmentFeeId": 1071,
+      "apartmentId": 136,
+      "feeId": 781,
+      "feePeriod": "2026-02",
+      "amountDue": "250000",
+      "due": "2026-02-20",
+      "status": "PAID",
+      "actual": "250000"
+    },
+    {
+      "apartmentFeeId": 1072,
+      "apartmentId": 136,
+      "feeId": 782,
+      "feePeriod": "2026-02",
+      "amountDue": "350000",
+      "due": "2026-02-20",
+      "status": "PAID",
+      "actual": "350000"
+    },
+    {
+      "apartmentFeeId": 1073,
+      "apartmentId": 136,
+      "feeId": 781,
+      "feePeriod": "2026-03",
+      "amountDue": "250000",
+      "due": "2026-03-20",
+      "status": "PAID",
+      "actual": "250000"
+    },
+    {
+      "apartmentFeeId": 1074,
+      "apartmentId": 136,
+      "feeId": 782,
+      "feePeriod": "2026-03",
+      "amountDue": "350000",
+      "due": "2026-03-20",
+      "status": "PAID",
+      "actual": "350000"
+    },
+    {
+      "apartmentFeeId": 1075,
+      "apartmentId": 136,
+      "feeId": 781,
+      "feePeriod": "2026-04",
+      "amountDue": "250000",
+      "due": "2026-04-20",
+      "status": "PAID",
+      "actual": "250000"
+    },
+    {
+      "apartmentFeeId": 1076,
+      "apartmentId": 136,
+      "feeId": 782,
+      "feePeriod": "2026-04",
+      "amountDue": "350000",
+      "due": "2026-04-20",
+      "status": "PAID",
+      "actual": "350000"
+    },
+    {
+      "apartmentFeeId": 1077,
+      "apartmentId": 136,
+      "feeId": 781,
+      "feePeriod": "2026-05",
+      "amountDue": "250000",
+      "due": "2026-05-20",
+      "status": "PAID",
+      "actual": "250000"
+    },
+    {
+      "apartmentFeeId": 1078,
+      "apartmentId": 136,
+      "feeId": 782,
+      "feePeriod": "2026-05",
+      "amountDue": "350000",
+      "due": "2026-05-20",
+      "status": "PAID",
+      "actual": "350000"
+    },
+    {
+      "apartmentFeeId": 1079,
+      "apartmentId": 136,
+      "feeId": 781,
+      "feePeriod": "2026-06",
+      "amountDue": "250000",
+      "due": "2026-06-20",
+      "status": "PAID",
+      "actual": "250000"
+    },
+    {
+      "apartmentFeeId": 1080,
+      "apartmentId": 136,
+      "feeId": 782,
+      "feePeriod": "2026-06",
+      "amountDue": "350000",
+      "due": "2026-06-20",
+      "status": "PAID",
+      "actual": "350000"
+    },
+    {
+      "apartmentFeeId": 1081,
+      "apartmentId": 136,
+      "feeId": 781,
+      "feePeriod": "2026-07",
+      "amountDue": "250000",
+      "due": "2026-07-20",
+      "status": "PAID",
+      "actual": "250000"
+    },
+    {
+      "apartmentFeeId": 1082,
+      "apartmentId": 136,
+      "feeId": 782,
+      "feePeriod": "2026-07",
+      "amountDue": "350000",
+      "due": "2026-07-20",
+      "status": "PAID",
+      "actual": "350000"
+    },
+    {
+      "apartmentFeeId": 1083,
+      "apartmentId": 136,
+      "feeId": 781,
+      "feePeriod": "2026-08",
+      "amountDue": "250000",
+      "due": "2026-08-20",
+      "status": "PAID",
+      "actual": "250000"
+    },
+    {
+      "apartmentFeeId": 1084,
+      "apartmentId": 136,
+      "feeId": 782,
+      "feePeriod": "2026-08",
+      "amountDue": "350000",
+      "due": "2026-08-20",
+      "status": "PAID",
+      "actual": "350000"
+    },
+    {
+      "apartmentFeeId": 1085,
+      "apartmentId": 136,
+      "feeId": 781,
+      "feePeriod": "2026-11",
+      "amountDue": "250000",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "250000"
+    },
+    {
+      "apartmentFeeId": 1086,
+      "apartmentId": 136,
+      "feeId": 782,
+      "feePeriod": "2026-11",
+      "amountDue": "350000",
+      "due": "2026-11-20",
+      "status": "PAID",
+      "actual": "350000"
+    }
+  ],
+  "payments": [
+    {
+      "paymentId": 2001,
+      "apartmentId": 132,
+      "paidAt": "2026-11-03 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 66,
+      "totalAmount": "595000"
+    },
+    {
+      "paymentId": 2002,
+      "apartmentId": 132,
+      "paidAt": "2026-11-05 10:30:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 67,
+      "totalAmount": "1390000"
+    },
+    {
+      "paymentId": 2003,
+      "apartmentId": 132,
+      "paidAt": "2026-11-07 14:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 68,
+      "totalAmount": "210000"
+    },
+    {
+      "paymentId": 2004,
+      "apartmentId": 133,
+      "paidAt": "2026-11-12 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 66,
+      "totalAmount": "960000"
+    },
+    {
+      "paymentId": 2005,
+      "apartmentId": 133,
+      "paidAt": "2026-11-13 09:00:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 67,
+      "totalAmount": "2260000"
+    },
+    {
+      "paymentId": 2006,
+      "apartmentId": 133,
+      "paidAt": "2026-11-13 15:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 68,
+      "totalAmount": "180000"
+    },
+    {
+      "paymentId": 2007,
+      "apartmentId": 135,
+      "paidAt": "2026-11-08 10:00:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 66,
+      "totalAmount": "850000"
+    },
+    {
+      "paymentId": 2008,
+      "apartmentId": 135,
+      "paidAt": "2026-10-28 08:30:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 67,
+      "totalAmount": "415000"
+    },
+    {
+      "paymentId": 2009,
+      "apartmentId": 135,
+      "paidAt": "2026-11-08 10:10:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 68,
+      "totalAmount": "25000"
+    },
+    {
+      "paymentId": 2010,
+      "apartmentId": 136,
+      "paidAt": "2026-09-15 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 66,
+      "totalAmount": "600000"
+    },
+    {
+      "paymentId": 2011,
+      "apartmentId": 136,
+      "paidAt": "2026-09-16 09:00:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 68,
+      "totalAmount": "100000"
+    },
+    {
+      "paymentId": 2012,
+      "apartmentId": 138,
+      "paidAt": "2026-01-05 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 67,
+      "totalAmount": "540000"
+    },
+    {
+      "paymentId": 2013,
+      "apartmentId": 140,
+      "paidAt": "2026-11-14 10:00:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 68,
+      "totalAmount": "1000000.00"
+    },
+    {
+      "paymentId": 2101,
+      "apartmentId": 136,
+      "paidAt": "2026-01-15 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 66,
+      "totalAmount": "600000"
+    },
+    {
+      "paymentId": 2102,
+      "apartmentId": 136,
+      "paidAt": "2026-02-15 09:00:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 67,
+      "totalAmount": "600000"
+    },
+    {
+      "paymentId": 2103,
+      "apartmentId": 136,
+      "paidAt": "2026-03-15 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 66,
+      "totalAmount": "600000"
+    },
+    {
+      "paymentId": 2104,
+      "apartmentId": 136,
+      "paidAt": "2026-04-15 09:00:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 67,
+      "totalAmount": "600000"
+    },
+    {
+      "paymentId": 2105,
+      "apartmentId": 136,
+      "paidAt": "2026-05-15 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 66,
+      "totalAmount": "600000"
+    },
+    {
+      "paymentId": 2106,
+      "apartmentId": 136,
+      "paidAt": "2026-06-15 09:00:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 67,
+      "totalAmount": "600000"
+    },
+    {
+      "paymentId": 2107,
+      "apartmentId": 136,
+      "paidAt": "2026-07-15 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 66,
+      "totalAmount": "600000"
+    },
+    {
+      "paymentId": 2108,
+      "apartmentId": 136,
+      "paidAt": "2026-08-15 09:00:00",
+      "paymentMethod": "BANK_TRANSFER",
+      "receivedBy": 67,
+      "totalAmount": "600000"
+    },
+    {
+      "paymentId": 2109,
+      "apartmentId": 136,
+      "paidAt": "2026-11-10 09:00:00",
+      "paymentMethod": "CASH",
+      "receivedBy": 66,
+      "totalAmount": "600000"
+    }
+  ],
+  "details": [
+    {
+      "paymentDetailId": 3001,
+      "paymentId": 2001,
+      "apartmentFeeId": 1011,
+      "amountPaid": "375000"
+    },
+    {
+      "paymentDetailId": 3002,
+      "paymentId": 2001,
+      "apartmentFeeId": 1017,
+      "amountPaid": "220000"
+    },
+    {
+      "paymentDetailId": 3003,
+      "paymentId": 2002,
+      "apartmentFeeId": 1013,
+      "amountPaid": "140000"
+    },
+    {
+      "paymentDetailId": 3004,
+      "paymentId": 2002,
+      "apartmentFeeId": 1015,
+      "amountPaid": "1250000"
+    },
+    {
+      "paymentDetailId": 3005,
+      "paymentId": 2003,
+      "apartmentFeeId": 1018,
+      "amountPaid": "10000"
+    },
+    {
+      "paymentDetailId": 3006,
+      "paymentId": 2003,
+      "apartmentFeeId": 1020,
+      "amountPaid": "200000"
+    },
+    {
+      "paymentDetailId": 3007,
+      "paymentId": 2004,
+      "apartmentFeeId": 1021,
+      "amountPaid": "400000"
+    },
+    {
+      "paymentDetailId": 3008,
+      "paymentId": 2004,
+      "apartmentFeeId": 1022,
+      "amountPaid": "560000"
+    },
+    {
+      "paymentDetailId": 3009,
+      "paymentId": 2005,
+      "apartmentFeeId": 1023,
+      "amountPaid": "70000"
+    },
+    {
+      "paymentDetailId": 3010,
+      "paymentId": 2005,
+      "apartmentFeeId": 1024,
+      "amountPaid": "1200000"
+    },
+    {
+      "paymentDetailId": 3011,
+      "paymentId": 2005,
+      "apartmentFeeId": 1025,
+      "amountPaid": "650000"
+    },
+    {
+      "paymentDetailId": 3012,
+      "paymentId": 2005,
+      "apartmentFeeId": 1026,
+      "amountPaid": "120000"
+    },
+    {
+      "paymentDetailId": 3013,
+      "paymentId": 2005,
+      "apartmentFeeId": 1027,
+      "amountPaid": "220000"
+    },
+    {
+      "paymentDetailId": 3014,
+      "paymentId": 2006,
+      "apartmentFeeId": 1028,
+      "amountPaid": "50000"
+    },
+    {
+      "paymentDetailId": 3015,
+      "paymentId": 2006,
+      "apartmentFeeId": 1029,
+      "amountPaid": "30000"
+    },
+    {
+      "paymentDetailId": 3016,
+      "paymentId": 2006,
+      "apartmentFeeId": 1030,
+      "amountPaid": "100000"
+    },
+    {
+      "paymentDetailId": 3017,
+      "paymentId": 2007,
+      "apartmentFeeId": 1036,
+      "amountPaid": "325000"
+    },
+    {
+      "paymentDetailId": 3018,
+      "paymentId": 2007,
+      "apartmentFeeId": 1037,
+      "amountPaid": "455000"
+    },
+    {
+      "paymentDetailId": 3019,
+      "paymentId": 2007,
+      "apartmentFeeId": 1038,
+      "amountPaid": "70000"
+    },
+    {
+      "paymentDetailId": 3020,
+      "paymentId": 2008,
+      "apartmentFeeId": 1040,
+      "amountPaid": "195000"
+    },
+    {
+      "paymentDetailId": 3021,
+      "paymentId": 2008,
+      "apartmentFeeId": 1041,
+      "amountPaid": "220000"
+    },
+    {
+      "paymentDetailId": 3022,
+      "paymentId": 2009,
+      "apartmentFeeId": 1042,
+      "amountPaid": "25000"
+    },
+    {
+      "paymentDetailId": 3023,
+      "paymentId": 2010,
+      "apartmentFeeId": 1044,
+      "amountPaid": "250000"
+    },
+    {
+      "paymentDetailId": 3024,
+      "paymentId": 2010,
+      "apartmentFeeId": 1045,
+      "amountPaid": "350000"
+    },
+    {
+      "paymentDetailId": 3025,
+      "paymentId": 2011,
+      "apartmentFeeId": 1047,
+      "amountPaid": "100000"
+    },
+    {
+      "paymentDetailId": 3026,
+      "paymentId": 2012,
+      "apartmentFeeId": 1054,
+      "amountPaid": "225000"
+    },
+    {
+      "paymentDetailId": 3027,
+      "paymentId": 2012,
+      "apartmentFeeId": 1055,
+      "amountPaid": "315000"
+    },
+    {
+      "paymentDetailId": 3028,
+      "paymentId": 2013,
+      "apartmentFeeId": 1064,
+      "amountPaid": "0.01"
+    },
+    {
+      "paymentDetailId": 3029,
+      "paymentId": 2013,
+      "apartmentFeeId": 1065,
+      "amountPaid": "999999.99"
+    },
+    {
+      "paymentDetailId": 3030,
+      "paymentId": 2101,
+      "apartmentFeeId": 1069,
+      "amountPaid": "250000"
+    },
+    {
+      "paymentDetailId": 3031,
+      "paymentId": 2101,
+      "apartmentFeeId": 1070,
+      "amountPaid": "350000"
+    },
+    {
+      "paymentDetailId": 3032,
+      "paymentId": 2102,
+      "apartmentFeeId": 1071,
+      "amountPaid": "250000"
+    },
+    {
+      "paymentDetailId": 3033,
+      "paymentId": 2102,
+      "apartmentFeeId": 1072,
+      "amountPaid": "350000"
+    },
+    {
+      "paymentDetailId": 3034,
+      "paymentId": 2103,
+      "apartmentFeeId": 1073,
+      "amountPaid": "250000"
+    },
+    {
+      "paymentDetailId": 3035,
+      "paymentId": 2103,
+      "apartmentFeeId": 1074,
+      "amountPaid": "350000"
+    },
+    {
+      "paymentDetailId": 3036,
+      "paymentId": 2104,
+      "apartmentFeeId": 1075,
+      "amountPaid": "250000"
+    },
+    {
+      "paymentDetailId": 3037,
+      "paymentId": 2104,
+      "apartmentFeeId": 1076,
+      "amountPaid": "350000"
+    },
+    {
+      "paymentDetailId": 3038,
+      "paymentId": 2105,
+      "apartmentFeeId": 1077,
+      "amountPaid": "250000"
+    },
+    {
+      "paymentDetailId": 3039,
+      "paymentId": 2105,
+      "apartmentFeeId": 1078,
+      "amountPaid": "350000"
+    },
+    {
+      "paymentDetailId": 3040,
+      "paymentId": 2106,
+      "apartmentFeeId": 1079,
+      "amountPaid": "250000"
+    },
+    {
+      "paymentDetailId": 3041,
+      "paymentId": 2106,
+      "apartmentFeeId": 1080,
+      "amountPaid": "350000"
+    },
+    {
+      "paymentDetailId": 3042,
+      "paymentId": 2107,
+      "apartmentFeeId": 1081,
+      "amountPaid": "250000"
+    },
+    {
+      "paymentDetailId": 3043,
+      "paymentId": 2107,
+      "apartmentFeeId": 1082,
+      "amountPaid": "350000"
+    },
+    {
+      "paymentDetailId": 3044,
+      "paymentId": 2108,
+      "apartmentFeeId": 1083,
+      "amountPaid": "250000"
+    },
+    {
+      "paymentDetailId": 3045,
+      "paymentId": 2108,
+      "apartmentFeeId": 1084,
+      "amountPaid": "350000"
+    },
+    {
+      "paymentDetailId": 3046,
+      "paymentId": 2109,
+      "apartmentFeeId": 1085,
+      "amountPaid": "250000"
+    },
+    {
+      "paymentDetailId": 3047,
+      "paymentId": 2109,
+      "apartmentFeeId": 1086,
+      "amountPaid": "350000"
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+# Optional manual API tests. Requires VS Code REST Client, or copy JSON into Postman.
+# Use QA database on port 3309. Sections marked WRITE change data.
+@base = http://localhost:8080
+
+### READ: full options, 11 apartments / 10 fees / 3 collectors
+GET {{base}}/api/payment-workspace/options
+
+### READ: November DUE report
+GET {{base}}/api/payment-workspace/statistics?granularity=MONTH&year=2026&month=11&basis=DUE
+
+### READ: November RECEIVED report
+GET {{base}}/api/payment-workspace/statistics?granularity=MONTH&year=2026&month=11&basis=RECEIVED
+
+### READ: all four history filters; one matching line 140000, full receipt 1390000
+GET {{base}}/api/payment-workspace/history?apartmentId=132&receivedBy=67&group=PARKING&period=2026-11
+
+### WRITE B01: mandatory receipt 720000; only run once from baseline
+POST {{base}}/api/payments
+Content-Type: application/json
+
+{"apartmentId":131,"apartmentFeeIds":[1001,1002],"paymentMethod":"CASH","receivedBy":66}
+
+### WRITE B03: donation 10000, not the suggested 50000
+POST {{base}}/api/payment-workspace/contributions
+Content-Type: application/json
+
+{"apartmentId":131,"receivedBy":68,"paymentMethod":"CASH","items":[{"apartmentFeeId":1008,"amount":10000}]}
+
+### REJECT C04: duplicate obligation IDs; no write should be committed
+POST {{base}}/api/payments
+Content-Type: application/json
+
+{"apartmentId":131,"apartmentFeeIds":[1001,1001],"paymentMethod":"CASH","receivedBy":66}
+
+### REJECT C05: wrong apartment
+POST {{base}}/api/payments
+Content-Type: application/json
+
+{"apartmentId":131,"apartmentFeeIds":[1012],"paymentMethod":"CASH","receivedBy":66}
+
+### REJECT C06: seeded already-paid obligation
+POST {{base}}/api/payments
+Content-Type: application/json
+
+{"apartmentId":132,"apartmentFeeIds":[1011],"paymentMethod":"CASH","receivedBy":66}
+
+### REJECT C09: negative voluntary amount
+POST {{base}}/api/payment-workspace/contributions
+Content-Type: application/json
+
+{"apartmentId":131,"receivedBy":68,"paymentMethod":"CASH","items":[{"apartmentFeeId":1008,"amount":-1}]}
+
+### REJECT C09: more than two decimals
+POST {{base}}/api/payment-workspace/contributions
+Content-Type: application/json
+
+{"apartmentId":131,"receivedBy":68,"paymentMethod":"CASH","items":[{"apartmentFeeId":1008,"amount":0.001}]}
+
+### REJECT C11: mandatory obligation submitted to donation endpoint
+POST {{base}}/api/payment-workspace/contributions
+Content-Type: application/json
+
+{"apartmentId":131,"receivedBy":68,"paymentMethod":"CASH","items":[{"apartmentFeeId":1001,"amount":10000}]}
+
+### READ: inspect all lines of the seeded voluntary receipt
+GET {{base}}/api/payment-workspace/receipts/2003
+
+### READ: reconcile one already-paid seeded obligation
+GET {{base}}/api/payment-workspace/reconcile?ids=1011,1017
