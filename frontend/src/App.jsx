@@ -22,6 +22,9 @@ import PaymentOverviewPage from "./features/payment/pages/PaymentOverviewPage";
 import MockManagementPage from "./features/payment/pages/MockManagementPage";
 import MockSettingsPage from "./features/payment/pages/MockSettingsPage";
 
+//Residents
+import ResidentsPage from "./features/residents/pages/ResidentsPage";
+
 // Layout
 import MainLayout from "./layouts/MainLayout";
 
@@ -129,14 +132,11 @@ export default function App() {
             element={<ApartmentList />}
           />
 
-          {/* Residents - mô phỏng */}
+          {/* Residents */}
           <Route
             path="residents"
             element={
-              <MockManagementPage
-                key="residents"
-                kind="residents"
-              />
+              <ResidentsPage/>
             }
           />
 
