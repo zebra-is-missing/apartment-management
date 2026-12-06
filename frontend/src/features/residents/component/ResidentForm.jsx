@@ -1,85 +1,132 @@
 export default function ResidentForm({
+                                         open,
                                          form,
                                          editingId,
                                          submitting,
                                          onChange,
                                          onSubmit,
-                                         onCancel,
+                                         onClose,
                                      }) {
+    if (!open) return null;
+
     return (
-        <form onSubmit={onSubmit} style={{ marginBottom: "24px" }}>
-            <h3>{editingId !== null ? "Cập nhật cư dân" : "Thêm cư dân mới"}</h3>
+        <div
+            className="modal-backdrop"
+            onClick={() => !submitting && onClose()}
+        >
+            <section
+                className="modal-card"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Biểu mẫu cư dân"
+                onClick={(e) => e.stopPropagation()}
+            >
+                <div className="modal-header">
+                    <h3>
+                        {editingId !== null ? "Chỉnh sửa cư dân" : "Thêm cư dân"}
+                    </h3>
 
-            <div>
-                <label>Họ và tên: </label>
-                <input
-                    type="text"
-                    name="fullName"
-                    value={form.fullName}
-                    onChange={onChange}
-                    required
-                />
-            </div>
-
-            <div>
-                <label>Ngày sinh: </label>
-                <input
-                    type="date"
-                    name="dateOfBirth"
-                    value={form.dateOfBirth}
-                    onChange={onChange}
-                />
-            </div>
-
-            <div>
-                <label>Giới tính: </label>
-                <select name="gender" value={form.gender} onChange={onChange}>
-                    <option value="">-- Chọn giới tính --</option>
-                    <option value="Nam">Nam</option>
-                    <option value="Nữ">Nữ</option>
-                    <option value="Khác">Khác</option>
-                </select>
-            </div>
-
-            <div>
-                <label>Số điện thoại: </label>
-                <input
-                    type="text"
-                    name="phoneNumber"
-                    value={form.phoneNumber}
-                    onChange={onChange}
-                />
-            </div>
-
-            <div>
-                <label>CCCD/CMND: </label>
-                <input
-                    type="text"
-                    name="idCardNumber"
-                    value={form.idCardNumber}
-                    onChange={onChange}
-                />
-            </div>
-
-            <div style={{ marginTop: "8px" }}>
-                <button type="submit" disabled={submitting}>
-                    {submitting
-                        ? "Đang lưu..."
-                        : editingId !== null
-                            ? "Cập nhật"
-                            : "Thêm cư dân"}
-                </button>
-
-                {editingId !== null && (
                     <button
                         type="button"
-                        onClick={onCancel}
-                        style={{ marginLeft: "8px" }}
+                        className="icon-btn"
+                        disabled={submitting}
+                        onClick={onClose}
+                        aria-label="Đóng"
                     >
-                        Hủy
+                        ×
                     </button>
-                )}
-            </div>
-        </form>
+                </div>
+
+                <form onSubmit={onSubmit}>
+                    <div
+                        className="modal-body"
+                        style={{ display: "grid", gap: 16 }}
+                    >
+                        <label className="workspace-field">
+                            <span>Họ và tên</span>
+                            <input
+                                type="text"
+                                name="fullName"
+                                value={form.fullName}
+                                onChange={onChange}
+                                required
+                                placeholder="Ví dụ: Nguyễn Văn A"
+                            />
+                        </label>
+
+                        <label className="workspace-field">
+                            <span>Ngày sinh</span>
+                            <input
+                                type="date"
+                                name="dateOfBirth"
+                                value={form.dateOfBirth}
+                                onChange={onChange}
+                            />
+                        </label>
+
+                        <label className="workspace-field">
+                            <span>Giới tính</span>
+                            <select
+                                name="gender"
+                                value={form.gender}
+                                onChange={onChange}
+                            >
+                                <option value="">-- Chọn giới tính --</option>
+                                <option value="Nam">Nam</option>
+                                <option value="Nữ">Nữ</option>
+                                <option value="Khác">Khác</option>
+                            </select>
+                        </label>
+
+                        <label className="workspace-field">
+                            <span>Số điện thoại</span>
+                            <input
+                                type="text"
+                                name="phoneNumber"
+                                value={form.phoneNumber}
+                                onChange={onChange}
+                                placeholder="Ví dụ: 0912345678"
+                            />
+                        </label>
+
+                        <label className="workspace-field">
+                            <span>CCCD/CMND</span>
+                            <input
+                                type="text"
+                                name="idCardNumber"
+                                value={form.idCardNumber}
+                                onChange={onChange}
+                                placeholder="Ví dụ: 001200012345"
+                            />
+                        </label>
+
+                        <div
+                            style={{
+                                display: "flex",
+                                justifyContent: "flex-end",
+                                gap: 12,
+                            }}
+                        >
+                            <button
+                                type="button"
+                                className="btn btn-secondary"
+                                disabled={submitting}
+                                onClick={onClose}
+                            >
+                                Hủy
+                            </button>
+
+                            <button
+                                type="submit"
+                                className="btn btn-primary"
+                                disabled={submitting}
+                            >
+                                {submitting ? "Đang lưu..." : "Lưu cư dân"}
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+        </div>
     );
 }

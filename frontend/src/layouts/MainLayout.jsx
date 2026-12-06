@@ -10,7 +10,7 @@ import './PaymentMotion.css'
 const pages=[
  {path:'/',label:'Bảng điều khiển',icon:'grid',group:'TỔNG QUAN'},
  {path:'/apartments',label:'Căn hộ',icon:'building',group:'QUẢN LÝ'},
- {path:'/residents',label:'Cư dân',icon:'users',mock:true},
+ {path:'/residents',label:'Cư dân',icon:'users'},
  {path:'/payments',label:'Tổng quan thanh toán',icon:'wallet',group:'TÀI CHÍNH'},
  {path:'/payments/fees',label:'Quản lý phí',icon:'debt'},
  {path:'/payments/history',label:'Lịch sử giao dịch',icon:'history'},
