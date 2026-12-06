@@ -1,5 +1,11 @@
 import PaymentIcon from "../../payment/components/PaymentIcon";
 
+const STATUS_LABELS = {
+    RESIDING: { text: "Đang cư trú", className: "badge-success" },
+    MOVED_OUT: { text: "Đã chuyển đi", className: "badge-warning" },
+    UNASSIGNED: { text: "Chưa gán căn hộ", className: "badge-neutral" },
+};
+
 export default function ResidentTable({
                                           residents,
                                           totalCount,
@@ -15,8 +21,8 @@ export default function ResidentTable({
                     <thead>
                     <tr>
                         <th>Cư dân</th>
-                        <th>Ngày sinh</th>
-                        <th>Giới tính</th>
+                        <th>Căn hộ</th>
+                        <th>Trạng thái</th>
                         <th>Số điện thoại</th>
                         <th>CCCD/CMND</th>
                         <th>Thao tác</th>
@@ -24,62 +30,92 @@ export default function ResidentTable({
                     </thead>
 
                     <tbody>
-                    {residents.map((resident) => (
-                        <tr key={resident.id}>
-                            <td>
-                                <div className="identity">
-                    <span className="fee-icon tone-purple">
-                      <PaymentIcon name="users" />
-                    </span>
-                                    <div>
-                                        <strong>{resident.fullName}</strong>
-                                        <small>ID: {resident.id}</small>
+                    {residents.map((resident) => {
+                        const statusInfo =
+                            STATUS_LABELS[resident.residencyStatus] ||
+                            STATUS_LABELS.UNASSIGNED;
+
+                        return (
+                            <tr key={resident.id}>
+                                <td>
+                                    <div className="identity">
+                                            <span className="fee-icon tone-purple">
+                                                <PaymentIcon name="users" />
+                                            </span>
+                                        <div>
+                                            <strong>{resident.fullName}</strong>
+                                            <small>
+                                                ID: {resident.id} ·{" "}
+                                                {resident.gender || "-"}
+                                            </small>
+                                        </div>
                                     </div>
-                                </div>
-                            </td>
+                                </td>
 
-                            <td>{resident.dateOfBirth || "-"}</td>
-                            <td>{resident.gender || "-"}</td>
-                            <td>{resident.phoneNumber || "-"}</td>
-                            <td>{resident.idCardNumber || "-"}</td>
+                                <td>
+                                    {resident.apartmentNumber ? (
+                                        <div>
+                                            <strong>
+                                                Phòng {resident.apartmentNumber}
+                                            </strong>
+                                            {resident.isHeadOfHousehold && (
+                                                <div>
+                                                    <small>Chủ hộ</small>
+                                                </div>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        "-"
+                                    )}
+                                </td>
 
-                            <td>
-                                <div
-                                    style={{
-                                        display: "flex",
-                                        gap: 8,
-                                        alignItems: "center",
-                                    }}
-                                >
-                                    <button
-                                        type="button"
-                                        className="icon-btn"
-                                        title="Xem chi tiết"
-                                        aria-label="Xem chi tiết"
-                                        onClick={() => onDetail(resident)}
+                                <td>
+                                        <span className={`badge ${statusInfo.className}`}>
+                                            {statusInfo.text}
+                                        </span>
+                                </td>
+
+                                <td>{resident.phoneNumber || "-"}</td>
+                                <td>{resident.idCardNumber || "-"}</td>
+
+                                <td>
+                                    <div
+                                        style={{
+                                            display: "flex",
+                                            gap: 8,
+                                            alignItems: "center",
+                                        }}
                                     >
-                                        <PaymentIcon name="eye" />
-                                    </button>
+                                        <button
+                                            type="button"
+                                            className="icon-btn"
+                                            title="Xem chi tiết"
+                                            aria-label="Xem chi tiết"
+                                            onClick={() => onDetail(resident)}
+                                        >
+                                            <PaymentIcon name="eye" />
+                                        </button>
 
-                                    <button
-                                        type="button"
-                                        className="btn btn-secondary btn-sm"
-                                        onClick={() => onEdit(resident)}
-                                    >
-                                        Sửa
-                                    </button>
+                                        <button
+                                            type="button"
+                                            className="btn btn-secondary btn-sm"
+                                            onClick={() => onEdit(resident)}
+                                        >
+                                            Sửa
+                                        </button>
 
-                                    <button
-                                        type="button"
-                                        className="btn btn-secondary btn-sm"
-                                        onClick={() => onDelete(resident)}
-                                    >
-                                        Xóa
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                    ))}
+                                        <button
+                                            type="button"
+                                            className="btn btn-secondary btn-sm"
+                                            onClick={() => onDelete(resident)}
+                                        >
+                                            Xóa
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        );
+                    })}
                     </tbody>
                 </table>
 

@@ -1,6 +1,7 @@
 export default function ResidentForm({
                                          open,
                                          form,
+                                         apartments = [],
                                          editingId,
                                          submitting,
                                          onChange,
@@ -99,6 +100,76 @@ export default function ResidentForm({
                                 placeholder="Ví dụ: 001200012345"
                             />
                         </label>
+
+                        <label className="workspace-field">
+                            <span>Căn hộ liên kết</span>
+                            <select
+                                name="apartmentId"
+                                value={form.apartmentId}
+                                onChange={onChange}
+                            >
+                                <option value="">-- Chưa gán căn hộ --</option>
+                                {apartments.map((apt) => (
+                                    <option key={apt.id} value={apt.id}>
+                                        Phòng {apt.apartmentNumber} (Tầng {apt.floor})
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+
+                        {form.apartmentId && (
+                            <>
+                                <label
+                                    className="workspace-field"
+                                    style={{
+                                        display: "flex",
+                                        flexDirection: "row",
+                                        alignItems: "center",
+                                        gap: 10,
+                                    }}
+                                >
+                                    <input
+                                        type="checkbox"
+                                        name="isHeadOfHousehold"
+                                        checked={Boolean(form.isHeadOfHousehold)}
+                                        onChange={onChange}
+                                        style={{ width: "auto" }}
+                                    />
+                                    <span>Là chủ hộ</span>
+                                </label>
+
+                                <label className="workspace-field">
+                                    <span>Quan hệ với chủ hộ</span>
+                                    <input
+                                        type="text"
+                                        name="relationshipToHead"
+                                        value={form.relationshipToHead}
+                                        onChange={onChange}
+                                        placeholder="Ví dụ: Chủ hộ, Vợ/Chồng, Con..."
+                                    />
+                                </label>
+
+                                <label className="workspace-field">
+                                    <span>Ngày dọn vào</span>
+                                    <input
+                                        type="date"
+                                        name="moveInDate"
+                                        value={form.moveInDate}
+                                        onChange={onChange}
+                                    />
+                                </label>
+
+                                <label className="workspace-field">
+                                    <span>Ngày chuyển đi (để trống nếu đang ở)</span>
+                                    <input
+                                        type="date"
+                                        name="moveOutDate"
+                                        value={form.moveOutDate}
+                                        onChange={onChange}
+                                    />
+                                </label>
+                            </>
+                        )}
 
                         <div
                             style={{
