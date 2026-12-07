@@ -1,13 +1,21 @@
+import { clearAuthSession, getAuthToken } from "../../account/utils/authStorage";
+
 const BASE_URL = "/api/residents";
 
 async function request(path = "", options = {}) {
+    const token = getAuthToken();
     const response = await fetch(`${BASE_URL}${path}`, {
         ...options,
         headers: {
             "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
             ...options.headers,
         },
     });
+
+    if (response.status === 401) {
+        clearAuthSession();
+    }
 
     if (!response.ok) {
         const body = await response.text();

@@ -15,7 +15,7 @@ const emptyForm = {
 const formatArea = (value) =>
   `${Number(value || 0).toLocaleString("vi-VN")} m²`;
 
-export default function ApartmentList() {
+export default function ApartmentList({ isAdmin = false }) {
   const [apartments, setApartments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -179,19 +179,30 @@ export default function ApartmentList() {
       <div className="page-header">
         <div>
           <div className="page-eyebrow">QUẢN LÝ · CĂN HỘ</div>
-          <h2>Quản lý căn hộ</h2>
+          <h2>{isAdmin ? "Quản lý căn hộ" : "Danh sách căn hộ"}</h2>
           <p className="muted-text">
-            Quản lý thông tin và danh sách căn hộ BlueMoon.
+            {isAdmin
+              ? "Quản lý thông tin và danh sách căn hộ BlueMoon."
+              : "Tra cứu thông tin và danh sách căn hộ BlueMoon (chế độ chỉ xem)."}
           </p>
         </div>
 
-        <button
-          className="btn btn-primary"
-          onClick={openCreate}
-        >
-          + Thêm căn hộ
-        </button>
+        {isAdmin && (
+          <button
+            className="btn btn-primary"
+            onClick={openCreate}
+          >
+            + Thêm căn hộ
+          </button>
+        )}
       </div>
+
+      {!isAdmin && (
+        <div className="mock-notice" role="status">
+          <span className="badge badge-voluntary">Chỉ xem</span>
+          Tài khoản Người thu tiền chỉ có quyền xem danh sách và chi tiết căn hộ, không được thêm, sửa hoặc xóa dữ liệu.
+        </div>
+      )}
 
       <div className="metric-grid">
         <Metric
@@ -326,19 +337,23 @@ export default function ApartmentList() {
                         <PaymentIcon name="eye" />
                       </button>
 
-                      <button
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => openEdit(apartment)}
-                      >
-                        Sửa
-                      </button>
+                      {isAdmin && (
+                        <>
+                          <button
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => openEdit(apartment)}
+                          >
+                            Sửa
+                          </button>
 
-                      <button
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => handleDelete(apartment)}
-                      >
-                        Xóa
-                      </button>
+                          <button
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => handleDelete(apartment)}
+                          >
+                            Xóa
+                          </button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -412,18 +427,20 @@ export default function ApartmentList() {
                 </p>
               </div>
 
-              <button
-                className="btn btn-primary"
-                onClick={() => openEdit(detail)}
-              >
-                Chỉnh sửa căn hộ
-              </button>
+              {isAdmin && (
+                <button
+                  className="btn btn-primary"
+                  onClick={() => openEdit(detail)}
+                >
+                  Chỉnh sửa căn hộ
+                </button>
+              )}
             </div>
           </section>
         </div>
       )}
 
-      {formOpen && (
+      {isAdmin && formOpen && (
         <div
           className="modal-backdrop"
           onClick={() => !saving && setFormOpen(false)}

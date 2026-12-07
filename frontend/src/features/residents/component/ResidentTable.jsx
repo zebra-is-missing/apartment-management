@@ -96,21 +96,25 @@ export default function ResidentTable({
                                             <PaymentIcon name="eye" />
                                         </button>
 
-                                        <button
-                                            type="button"
-                                            className="btn btn-secondary btn-sm"
-                                            onClick={() => onEdit(resident)}
-                                        >
-                                            Sửa
-                                        </button>
+                                        {onEdit && (
+                                            <button
+                                                type="button"
+                                                className="btn btn-secondary btn-sm"
+                                                onClick={() => onEdit(resident)}
+                                            >
+                                                Sửa
+                                            </button>
+                                        )}
 
-                                        <button
-                                            type="button"
-                                            className="btn btn-secondary btn-sm"
-                                            onClick={() => onDelete(resident)}
-                                        >
-                                            Xóa
-                                        </button>
+                                        {onDelete && (
+                                            <button
+                                                type="button"
+                                                className="btn btn-secondary btn-sm"
+                                                onClick={() => onDelete(resident)}
+                                            >
+                                                Xóa
+                                            </button>
+                                        )}
                                     </div>
                                 </td>
                             </tr>

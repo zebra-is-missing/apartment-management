@@ -8,7 +8,7 @@ import {
 } from "../services/feeApi";
 import FeeForm from "../components/FeeForm";
 
-function FeeList() {
+function FeeList({ isAdmin = false }) {
   const [fees, setFees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -84,15 +84,24 @@ function FeeList() {
 
   return (
     <div style={{ padding: "24px", width: "100%", boxSizing: "border-box" }}>
-      <h1>Quản lý loại phí</h1>
+      <h1>{isAdmin ? "Quản lý loại phí" : "Danh sách loại phí"}</h1>
 
-      <div style={{ marginBottom: "20px" }}>
-        <button type="button" onClick={handleAdd}>
-          + Thêm loại phí
-        </button>
-      </div>
+      {!isAdmin && (
+        <div className="mock-notice" role="status" style={{ marginBottom: "16px" }}>
+          <span className="badge badge-voluntary">Chỉ xem</span>
+          Tài khoản Người thu tiền chỉ được xem danh sách loại phí, không được thêm, sửa hoặc ngừng sử dụng.
+        </div>
+      )}
 
-      {showForm && (
+      {isAdmin && (
+        <div style={{ marginBottom: "20px" }}>
+          <button type="button" onClick={handleAdd}>
+            + Thêm loại phí
+          </button>
+        </div>
+      )}
+
+      {isAdmin && showForm && (
         <div
           style={{
             border: "1px solid #888",
@@ -134,7 +143,7 @@ function FeeList() {
                 <th>Cách tính</th>
                 <th>Đơn giá</th>
                 <th>Trạng thái</th>
-                <th>Thao tác</th>
+                {isAdmin && <th>Thao tác</th>}
               </tr>
             </thead>
 
@@ -153,27 +162,29 @@ function FeeList() {
                       ? "Đang hoạt động"
                       : "Ngừng hoạt động"}
                   </td>
-                  <td>
-                    <button
-                      type="button"
-                      onClick={() => handleEdit(fee)}
-                    >
-                      Sửa
-                    </button>
-
-                    {fee.isActive && (
+                  {isAdmin && (
+                    <td>
                       <button
                         type="button"
-                        onClick={() => handleDeactivate(fee)}
-                        disabled={deletingId === fee.feeId}
-                        style={{ marginLeft: "8px" }}
+                        onClick={() => handleEdit(fee)}
                       >
-                        {deletingId === fee.feeId
-                          ? "Đang xử lý..."
-                          : "Ngừng hoạt động"}
+                        Sửa
                       </button>
-                    )}
-                  </td>
+
+                      {fee.isActive && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeactivate(fee)}
+                          disabled={deletingId === fee.feeId}
+                          style={{ marginLeft: "8px" }}
+                        >
+                          {deletingId === fee.feeId
+                            ? "Đang xử lý..."
+                            : "Ngừng hoạt động"}
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

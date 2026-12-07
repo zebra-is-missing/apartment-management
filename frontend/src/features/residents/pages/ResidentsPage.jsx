@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { apartmentApi } from "../../apartments/api/apartmentApi";
 import { residentApi } from "../api/residentApi";
 import ResidentForm from "../component/ResidentForm";
 import ResidentTable from "../component/ResidentTable";
@@ -25,7 +26,7 @@ const STATUS_TEXT = {
     UNASSIGNED: "Chưa gán căn hộ",
 };
 
-export default function ResidentsPage() {
+export default function ResidentsPage({ isAdmin }) {
     const [residents, setResidents] = useState([]);
     const [apartments, setApartments] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -68,7 +69,7 @@ export default function ResidentsPage() {
             try {
                 const [resData, aptRes] = await Promise.all([
                     residentApi.getAll(),
-                    fetch("/api/apartments").then((r) => (r.ok ? r.json() : [])),
+                    apartmentApi.getAll(),
                 ]);
 
                 if (!ignore) {
@@ -268,13 +269,15 @@ export default function ResidentsPage() {
                     </p>
                 </div>
 
-                <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={openCreate}
-                >
-                    + Thêm cư dân
-                </button>
+                {isAdmin && (
+                    <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={openCreate}
+                    >
+                        + Thêm cư dân
+                    </button>
+                )}
             </div>
 
             <div className="metric-grid">
@@ -388,8 +391,8 @@ export default function ResidentsPage() {
                     totalCount={residents.length}
                     loading={loading}
                     onDetail={(resident) => setDetail(resident)}
-                    onEdit={openEdit}
-                    onDelete={handleDelete}
+                    onEdit={isAdmin ? openEdit : undefined}
+                    onDelete={isAdmin ? handleDelete : undefined}
                 />
             </section>
 
@@ -546,20 +549,22 @@ export default function ResidentsPage() {
                                 </p>
                             </div>
 
-                            <button
-                                type="button"
-                                className="btn btn-primary"
-                                onClick={() => openEdit(detail)}
-                            >
-                                Chỉnh sửa cư dân
-                            </button>
+                            {isAdmin && (
+                                <button
+                                    type="button"
+                                    className="btn btn-primary"
+                                    onClick={() => openEdit(detail)}
+                                >
+                                    Chỉnh sửa cư dân
+                                </button>
+                            )}
                         </div>
                     </section>
                 </div>
             )}
 
             <ResidentForm
-                open={formOpen}
+                open={isAdmin && formOpen}
                 form={form}
                 apartments={apartments}
                 editingId={editingId}
