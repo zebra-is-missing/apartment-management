@@ -2,13 +2,13 @@ import axiosClient from "../../../api/axiosClient";
 
 const API_URL = "/apartment-fees";
 
-export const getAllApartmentFees = async () => axiosClient.get(API_URL);
+export const getAllApartmentFees = async (options) => axiosClient.get(API_URL, options);
 
 export const getApartmentFeeById = async (id) =>
   axiosClient.get(`${API_URL}/${id}`);
 
-export const getFeesByApartmentId = async (apartmentId) =>
-  axiosClient.get(`${API_URL}/apartment/${apartmentId}`);
+export const getFeesByApartmentId = async (apartmentId, options) =>
+  axiosClient.get(`${API_URL}/apartment/${apartmentId}`, options);
 
 export const getFeesByPaymentStatus = async (status) =>
   axiosClient.get(`${API_URL}/status/${status}`);

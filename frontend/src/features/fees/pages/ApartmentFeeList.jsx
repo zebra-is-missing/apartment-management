@@ -1,273 +1,186 @@
-
-import { useEffect, useState } from "react";
-
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { apartmentApi } from "../../apartments/api/apartmentApi";
+import { apartmentPath } from "../../apartments/apartmentPaths";
+import useRemote from "../../payment/hooks/useRemote";
+import { formatCurrency, formatDate } from "../../payment/utils/formatters";
+import ApartmentFeeForm from "../components/ApartmentFeeForm";
 import {
-  getAllApartmentFees,
   createApartmentFee,
-  updateApartmentFee,
   deleteApartmentFee,
+  getAllApartmentFees,
+  getFeesByApartmentId,
+  updateApartmentFee,
 } from "../services/apartmentFeeApi";
-
 import { getAllFees } from "../services/feeApi";
 
-import ApartmentFeeForm from "../components/ApartmentFeeForm";
+const loadApartments = async (_, signalOptions) => {
+  const result = await apartmentApi.getAll(signalOptions);
+  return Array.isArray(result) ? result : result?.content ?? [];
+};
 
-function ApartmentFeeList({ isAdmin = false }) {
-  const [apartmentFees, setApartmentFees] = useState([]);
-  const [fees, setFees] = useState([]);
+async function loadFees({ apartmentId }, options) {
+  const [items, fees] = await Promise.all([
+    apartmentId ? getFeesByApartmentId(apartmentId, options) : getAllApartmentFees(options),
+    getAllFees(options),
+  ]);
+  return { items, fees };
+}
 
-  const [loading, setLoading] = useState(true);
+const statuses = {
+  UNPAID: "Chưa thanh toán",
+  PARTIAL: "Thanh toán một phần",
+  PAID: "Đã thanh toán",
+};
+
+export default function ApartmentFeeList({ isAdmin = false }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const apartmentFilter = searchParams.get("apartmentId") || "";
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [form, setForm] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
   const [error, setError] = useState("");
 
-  const [apartmentFilter, setApartmentFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  const apartmentResource = useRemote(loadApartments);
+  const feeResource = useRemote(loadFees, { apartmentId: apartmentFilter });
+  const apartments = apartmentResource.data ?? [];
+  const items = feeResource.data?.items ?? [];
+  const fees = feeResource.data?.fees ?? [];
+  const apartmentNames = new Map(apartments.map((item) => [String(item.id), item.apartmentNumber]));
+  const feeNames = new Map(fees.map((fee) => [String(fee.feeId), fee.feeName]));
+  const filteredItems = items.filter((item) => statusFilter === "ALL" || item.paymentStatus === statusFilter);
 
-  const [showForm, setShowForm] = useState(false);
-  const [editingItem, setEditingItem] = useState(null);
-  const [deletingId, setDeletingId] = useState(null);
+  function switchApartment(value) {
+    setForm(null);
+    setError("");
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("tab", "apartmentFees");
+      if (value) next.set("apartmentId", value);
+      else next.delete("apartmentId");
+      return next;
+    });
+  }
 
-  const loadData = async () => {
+  async function handleSave(data) {
+    if (form.item) await updateApartmentFee(form.item.apartmentFeeId, data);
+    else await createApartmentFee(data);
+    setForm(null);
+    feeResource.reload();
+  }
+
+  async function handleDelete(item) {
+    if (!window.confirm(`Bạn có chắc muốn xóa khoản thu #${item.apartmentFeeId}?`)) return;
+    setDeletingId(item.apartmentFeeId);
+    setError("");
     try {
-      setError("");
-
-      const [apartmentFeeData, feeData] = await Promise.all([
-        getAllApartmentFees(),
-        getAllFees(),
-      ]);
-
-      setApartmentFees(apartmentFeeData);
-      setFees(feeData);
-    } catch (err) {
-      console.error(err);
-      setError("Không thể tải dữ liệu khoản thu.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    const load = async () => {
-      await loadData();
-    };
-
-    load();
-  }, []);
-
-  const getFeeName = (feeId) => {
-    const fee = fees.find(
-      (item) => Number(item.feeId) === Number(feeId)
-    );
-
-    return fee ? fee.feeName : `Fee #${feeId}`;
-  };
-
-  const filteredItems = apartmentFees.filter((item) => {
-    const matchApartment =
-      apartmentFilter.trim() === "" ||
-      String(item.apartmentId) === apartmentFilter.trim();
-
-    const matchStatus =
-      statusFilter === "ALL" ||
-      item.paymentStatus === statusFilter;
-
-    return matchApartment && matchStatus;
-  });
-
-  const handleAdd = () => {
-    setEditingItem(null);
-    setShowForm(true);
-  };
-
-  const handleEdit = (item) => {
-    setEditingItem(item);
-    setShowForm(true);
-  };
-
-  const handleCancel = () => {
-    setEditingItem(null);
-    setShowForm(false);
-  };
-
-  const handleSave = async (data) => {
-    if (editingItem) {
-      await updateApartmentFee(editingItem.apartmentFeeId, data);
-    } else {
-      await createApartmentFee(data);
-    }
-
-    await loadData();
-    handleCancel();
-  };
-
-  const handleDelete = async (item) => {
-    const confirmed = window.confirm(
-      `Bạn có chắc muốn xóa khoản thu #${item.apartmentFeeId}?`
-    );
-
-    if (!confirmed) return;
-
-    try {
-      setDeletingId(item.apartmentFeeId);
-
       await deleteApartmentFee(item.apartmentFeeId);
-      await loadData();
+      feeResource.reload();
     } catch (err) {
-      console.error(err);
-      setError("Không thể xóa khoản thu.");
+      setError(err.message || "Không thể xóa khoản thu.");
     } finally {
       setDeletingId(null);
     }
-  };
-
-  const formatMoney = (value) => {
-    return `${Number(value).toLocaleString("vi-VN")} đ`;
-  };
+  }
 
   return (
-    <div style={{ padding: "24px", width: "100%", boxSizing: "border-box" }}>
-      <h1>{isAdmin ? "Quản lý khoản thu căn hộ" : "Danh sách khoản thu căn hộ"}</h1>
+    <div className="page-container">
+      <header className="page-header">
+        <h2>Khoản thu căn hộ</h2>
+        {isAdmin && (
+          <button className="btn btn-primary" type="button" disabled={feeResource.loading || !!feeResource.error}
+            onClick={() => setForm({ scope: apartmentFilter })}>+ Thêm khoản thu</button>
+        )}
+      </header>
 
-      {!isAdmin && (
-        <div className="mock-notice" role="status" style={{ marginBottom: "16px" }}>
-          <span className="badge badge-voluntary">Chỉ xem</span>
-          Tài khoản Người thu tiền chỉ được xem danh sách khoản thu, không được tạo, sửa hoặc xóa khoản thu. Để ghi nhận thu tiền, hãy vào mục Thu phí căn hộ.
-        </div>
-      )}
-
-      {isAdmin && (
-        <div style={{ marginBottom: "20px" }}>
-          <button type="button" onClick={handleAdd}>
-            + Thêm khoản thu
-          </button>
-        </div>
-      )}
-
-      {isAdmin && showForm && (
-        <div
-          style={{
-            border: "1px solid #888",
-            borderRadius: "8px",
-            padding: "20px",
-            marginBottom: "24px",
-          }}
-        >
+      {isAdmin && form?.scope === apartmentFilter && (
+        <section className="surface padded">
           <ApartmentFeeForm
-            key={editingItem?.apartmentFeeId ?? "new"}
-            initialData={editingItem}
+            key={form.item?.apartmentFeeId ?? "new"}
+            initialData={form.item}
+            defaultApartmentId={apartmentFilter}
+            apartments={apartments}
             fees={fees}
             onSubmit={handleSave}
-            onCancel={handleCancel}
+            onCancel={() => setForm(null)}
           />
+        </section>
+      )}
+
+      <section className="surface">
+        <div className="inline-filters">
+          <select aria-label="Lọc khoản thu theo căn hộ" value={apartmentFilter}
+            onChange={(event) => switchApartment(event.target.value)}>
+            <option value="">Tất cả căn hộ</option>
+            {apartmentFilter && !apartmentNames.has(apartmentFilter) && (
+              <option value={apartmentFilter}>Căn hộ #{apartmentFilter}</option>
+            )}
+            {apartments.map((item) => <option key={item.id} value={item.id}>Căn hộ {item.apartmentNumber}</option>)}
+          </select>
+          <select aria-label="Trạng thái khoản thu" value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}>
+            <option value="ALL">Tất cả trạng thái</option>
+            {Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
         </div>
-      )}
 
-      <div
-        style={{
-          display: "flex",
-          gap: "12px",
-          marginBottom: "20px",
-          flexWrap: "wrap",
-        }}
-      >
-        <input
-          type="number"
-          min="1"
-          step="1"
-          placeholder="Lọc theo ID căn hộ"
-          value={apartmentFilter}
-          onChange={(e) => setApartmentFilter(e.target.value)}
-        />
-
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-        >
-          <option value="ALL">Tất cả trạng thái</option>
-          <option value="UNPAID">Chưa thanh toán</option>
-          <option value="PARTIAL">Thanh toán một phần</option>
-          <option value="PAID">Đã thanh toán</option>
-        </select>
-      </div>
-
-      {error && (
-        <p role="alert" style={{ color: "red" }}>
-          {error}
-        </p>
-      )}
-
-      {loading ? (
-        <p>Đang tải danh sách khoản thu...</p>
-      ) : filteredItems.length === 0 ? (
-        <p>Không có khoản thu phù hợp.</p>
-      ) : (
-        <div style={{ overflowX: "auto" }}>
-          <table
-            border="1"
-            cellPadding="12"
-            style={{
-              borderCollapse: "collapse",
-              width: "100%",
-            }}
-          >
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Căn hộ</th>
-                <th>Loại phí</th>
-                <th>Kỳ thu</th>
-                <th>Số tiền</th>
-                <th>Hạn thanh toán</th>
-                <th>Trạng thái</th>
-                {isAdmin && <th>Thao tác</th>}
-              </tr>
-            </thead>
-
-            <tbody>
-              {filteredItems.map((item) => (
-                <tr key={item.apartmentFeeId}>
-                  <td>{item.apartmentFeeId}</td>
-                  <td>{item.apartmentId}</td>
-                  <td>{getFeeName(item.feeId)}</td>
-                  <td>{item.feePeriod}</td>
-                  <td>{formatMoney(item.amountDue)}</td>
-                  <td>{item.dueDate}</td>
-                  <td>
-                    {item.paymentStatus === "PAID"
-                      ? "Đã thanh toán"
-                      : item.paymentStatus === "PARTIAL"
-                        ? "Thanh toán một phần"
-                        : "Chưa thanh toán"}
-                  </td>
-                  {isAdmin && (
-                    <td>
-                      <button
-                        type="button"
-                        onClick={() => handleEdit(item)}
-                      >
-                        Sửa
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(item)}
-                        disabled={deletingId === item.apartmentFeeId}
-                        style={{ marginLeft: "8px" }}
-                      >
-                        {deletingId === item.apartmentFeeId
-                          ? "Đang xóa..."
-                          : "Xóa"}
-                      </button>
-                    </td>
-                  )}
+        {apartmentResource.error && (
+          <div className="state-box" role="alert">
+            Không thể tải danh sách căn hộ.{" "}
+            <button type="button" className="btn btn-secondary btn-sm" onClick={apartmentResource.reload}>Thử lại</button>
+          </div>
+        )}
+        {error && <p className="state-box" role="alert">{error}</p>}
+        {feeResource.loading ? (
+          <p className="state-box" role="status">Đang tải khoản thu…</p>
+        ) : feeResource.error ? (
+          <div className="state-box" role="alert">
+            {feeResource.error}{" "}
+            <button type="button" className="btn btn-secondary btn-sm" onClick={feeResource.reload}>Thử lại</button>
+          </div>
+        ) : filteredItems.length === 0 ? (
+          <p className="state-box">Không có khoản thu phù hợp.</p>
+        ) : (
+          <div className="table-responsive">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Căn hộ</th><th>Loại phí</th><th>Kỳ thu</th><th className="text-right">Số tiền</th>
+                  <th>Hạn thanh toán</th><th>Trạng thái</th>{isAdmin && <th>Thao tác</th>}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {filteredItems.map((item) => (
+                  <tr key={item.apartmentFeeId}>
+                    <td>
+                      <Link className="apartment-record-link" to={apartmentPath(item.apartmentId)}>
+                        Căn hộ {apartmentNames.get(String(item.apartmentId)) ?? `#${item.apartmentId}`}
+                      </Link>
+                    </td>
+                    <td>{feeNames.get(String(item.feeId)) ?? `Loại phí #${item.feeId}`}</td>
+                    <td>{item.feePeriod}</td>
+                    <td className="text-right">{formatCurrency(item.amountDue)}</td>
+                    <td>{formatDate(item.dueDate)}</td>
+                    <td>{statuses[item.paymentStatus] ?? "—"}</td>
+                    {isAdmin && (
+                      <td>
+                        <div className="apartment-section-actions">
+                          <button type="button" className="btn btn-secondary btn-sm"
+                            onClick={() => setForm({ item, scope: apartmentFilter })}>Sửa</button>
+                          <button type="button" className="btn btn-secondary btn-sm"
+                            onClick={() => handleDelete(item)} disabled={deletingId === item.apartmentFeeId}>
+                            {deletingId === item.apartmentFeeId ? "Đang xóa…" : "Xóa"}
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
-
-export default ApartmentFeeList;
-

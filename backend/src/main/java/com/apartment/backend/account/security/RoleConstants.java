@@ -9,12 +9,13 @@ public final class RoleConstants {
 
     public static final String ADMIN = "ADMIN";
     public static final String COLLECTOR = "COLLECTOR";
+    public static final String VERIFIED_ADMIN = "VERIFIED_ADMIN";
 
     private RoleConstants() {
     }
 
     /**
-     * Normalizes stored DB roles so legacy MANAGER/USER rows map cleanly to the two actors.
+     * Only explicitly verified database accounts receive administrator privileges.
      */
     public static String normalize(String rawRole) {
         if (rawRole == null || rawRole.isBlank()) {
@@ -22,15 +23,19 @@ public final class RoleConstants {
         }
         String upper = rawRole.trim().toUpperCase(Locale.ROOT);
         return switch (upper) {
-            case ADMIN, "MANAGER" -> ADMIN;
+            case VERIFIED_ADMIN -> ADMIN;
             case COLLECTOR, "USER" -> COLLECTOR;
             default -> COLLECTOR;
         };
     }
 
     /**
-     * Validates role selected by user during registration or actor-tab login.
+     * Validates the role name used by the public API.
      */
+    public static String storedRole(String role) {
+        return ADMIN.equals(role) ? VERIFIED_ADMIN : COLLECTOR;
+    }
+
     public static String parseSelectableRole(String rawRole) {
         if (rawRole == null || rawRole.isBlank()) {
             throw new ResponseStatusException(

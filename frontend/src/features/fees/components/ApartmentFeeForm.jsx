@@ -12,6 +12,8 @@ const emptyForm = {
 
 function ApartmentFeeForm({
   initialData,
+  defaultApartmentId = "",
+  apartments = [],
   fees,
   onSubmit,
   onCancel,
@@ -26,7 +28,7 @@ function ApartmentFeeForm({
           dueDate: initialData.dueDate,
           paymentStatus: initialData.paymentStatus,
         }
-      : { ...emptyForm }
+      : { ...emptyForm, apartmentId: defaultApartmentId }
   );
 
   const [saving, setSaving] = useState(false);
@@ -123,17 +125,22 @@ function ApartmentFeeForm({
       </h2>
 
       <div>
-        <label htmlFor="apartmentId">ID căn hộ</label>
-        <input
+        <label htmlFor="apartmentId">Căn hộ</label>
+        <select
           id="apartmentId"
           name="apartmentId"
-          type="number"
-          min="1"
-          step="1"
           value={formData.apartmentId}
           onChange={handleChange}
           required
-        />
+        >
+          <option value="">Chọn căn hộ</option>
+          {formData.apartmentId && !apartments.some((item) => String(item.id) === String(formData.apartmentId)) && (
+            <option value={formData.apartmentId}>Căn hộ #{formData.apartmentId}</option>
+          )}
+          {apartments.map((item) => (
+            <option key={item.id} value={item.id}>Căn hộ {item.apartmentNumber}</option>
+          ))}
+        </select>
       </div>
 
       <div>

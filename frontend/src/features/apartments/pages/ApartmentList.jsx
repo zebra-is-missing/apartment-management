@@ -1,9 +1,19 @@
 
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { apartmentApi } from "../api/apartmentApi";
+import { apartmentPath } from "../apartmentPaths";
+import { loadDebtByApartment, loadOccupancy } from "../apartmentOverview";
+import useRemote from "../../payment/hooks/useRemote";
+import { formatCurrency } from "../../payment/utils/formatters";
 
 import PaymentIcon from "../../payment/components/PaymentIcon";
 import { Metric } from "../../payment/components/DashboardUI";
+
+async function fetchApartments() {
+  const data = await apartmentApi.getAll();
+  return Array.isArray(data) ? data : data?.content ?? [];
+}
 
 const emptyForm = {
   apartmentNumber: "",
@@ -15,7 +25,9 @@ const emptyForm = {
 const formatArea = (value) =>
   `${Number(value || 0).toLocaleString("vi-VN")} m²`;
 
-export default function ApartmentList({ isAdmin = false }) {
+export default function ApartmentList({ manage = false }) {
+  const occupancy = useRemote(loadOccupancy, { enabled: !manage });
+  const balances = useRemote(loadDebtByApartment, { enabled: !manage });
   const [apartments, setApartments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -24,7 +36,6 @@ export default function ApartmentList({ isAdmin = false }) {
   const [search, setSearch] = useState("");
   const [floorFilter, setFloorFilter] = useState("");
 
-  const [detail, setDetail] = useState(null);
   const [editing, setEditing] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
@@ -35,11 +46,7 @@ export default function ApartmentList({ isAdmin = false }) {
     setError("");
 
     try {
-      const data = await apartmentApi.getAll();
-
-      setApartments(
-        Array.isArray(data) ? data : data?.content ?? []
-      );
+      setApartments(await fetchApartments());
     } catch (err) {
       setError(err.message || "Không thể tải danh sách căn hộ.");
     } finally {
@@ -48,7 +55,12 @@ export default function ApartmentList({ isAdmin = false }) {
   }
 
   useEffect(() => {
-    loadApartments();
+    let ignore = false;
+    fetchApartments()
+      .then((list) => { if (!ignore) setApartments(list); })
+      .catch((err) => { if (!ignore) setError(err.message || "Không thể tải danh sách căn hộ."); })
+      .finally(() => { if (!ignore) setLoading(false); });
+    return () => { ignore = true; };
   }, []);
 
   const floors = useMemo(
@@ -99,7 +111,6 @@ export default function ApartmentList({ isAdmin = false }) {
       area: apartment.area ?? "",
       apartmentType: apartment.apartmentType ?? "",
     });
-    setDetail(null);
     setError("");
     setSuccess("");
     setFormOpen(true);
@@ -166,7 +177,6 @@ export default function ApartmentList({ isAdmin = false }) {
 
     try {
       await apartmentApi.remove(apartment.id);
-      setDetail(null);
       setSuccess("Xóa căn hộ thành công.");
       await loadApartments();
     } catch (err) {
@@ -178,16 +188,12 @@ export default function ApartmentList({ isAdmin = false }) {
     <div className="page-container">
       <div className="page-header">
         <div>
-          <div className="page-eyebrow">QUẢN LÝ · CĂN HỘ</div>
-          <h2>{isAdmin ? "Quản lý căn hộ" : "Danh sách căn hộ"}</h2>
-          <p className="muted-text">
-            {isAdmin
-              ? "Quản lý thông tin và danh sách căn hộ BlueMoon."
-              : "Tra cứu thông tin và danh sách căn hộ BlueMoon (chế độ chỉ xem)."}
-          </p>
+          {manage && <Link to="/settings">← Thiết lập hệ thống</Link>}
+          <h2>{manage ? "Danh mục căn hộ" : "Căn hộ"}</h2>
+          {manage && <p className="muted-text">Chỉ xóa căn hộ nhập nhầm chưa có lịch sử cư trú hoặc thu phí.</p>}
         </div>
 
-        {isAdmin && (
+        {manage && (
           <button
             className="btn btn-primary"
             onClick={openCreate}
@@ -197,10 +203,13 @@ export default function ApartmentList({ isAdmin = false }) {
         )}
       </div>
 
-      {!isAdmin && (
-        <div className="mock-notice" role="status">
-          <span className="badge badge-voluntary">Chỉ xem</span>
-          Tài khoản Người thu tiền chỉ có quyền xem danh sách và chi tiết căn hộ, không được thêm, sửa hoặc xóa dữ liệu.
+      {!manage && (occupancy.error || balances.error) && (
+        <div className="alert alert-error" role="alert">
+          <span>Chưa tải được {occupancy.error ? "tình trạng cư trú" : ""}{occupancy.error && balances.error ? " và " : ""}{balances.error ? "công nợ" : ""}.</span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => {
+            if (occupancy.error) occupancy.reload();
+            if (balances.error) balances.reload();
+          }}>Thử lại</button>
         </div>
       )}
 
@@ -294,7 +303,7 @@ export default function ApartmentList({ isAdmin = false }) {
                 <th>Căn hộ</th>
                 <th>Tầng</th>
                 <th>Diện tích</th>
-                <th>Loại căn hộ</th>
+                {manage ? <th>Loại căn hộ</th> : <><th>Đang cư trú</th><th>Còn phải thu</th></>}
                 <th>Thao tác</th>
               </tr>
             </thead>
@@ -308,9 +317,9 @@ export default function ApartmentList({ isAdmin = false }) {
                         <PaymentIcon name="building" />
                       </span>
                       <div>
-                        <strong>
+                        <Link className="apartment-record-link" to={apartmentPath(apartment.id)}>
                           {apartment.apartmentNumber}
-                        </strong>
+                        </Link>
                         <small>ID: {apartment.id}</small>
                       </div>
                     </div>
@@ -318,7 +327,16 @@ export default function ApartmentList({ isAdmin = false }) {
 
                   <td>Tầng {apartment.floor}</td>
                   <td>{formatArea(apartment.area)}</td>
-                  <td>{apartment.apartmentType}</td>
+                  {manage ? <td>{apartment.apartmentType}</td> : (
+                    <>
+                      <td>{occupancy.data?.has(String(apartment.id))
+                        ? `${occupancy.data.get(String(apartment.id)).size} người`
+                        : occupancy.loading ? "Đang tải…" : "Chưa có thông tin"}</td>
+                      <td>{balances.data
+                        ? formatCurrency(balances.data.get(String(apartment.id))?.outstanding ?? 0)
+                        : balances.loading ? "Đang tải…" : "—"}</td>
+                    </>
+                  )}
 
                   <td>
                     <div
@@ -328,16 +346,16 @@ export default function ApartmentList({ isAdmin = false }) {
                         alignItems: "center",
                       }}
                     >
-                      <button
+                      <Link
                         className="icon-btn"
                         title="Xem chi tiết"
-                        aria-label="Xem chi tiết"
-                        onClick={() => setDetail(apartment)}
+                        aria-label={`Xem căn hộ ${apartment.apartmentNumber}`}
+                        to={apartmentPath(apartment.id)}
                       >
                         <PaymentIcon name="eye" />
-                      </button>
+                      </Link>
 
-                      {isAdmin && (
+                      {manage && (
                         <>
                           <button
                             className="btn btn-secondary btn-sm"
@@ -379,68 +397,7 @@ export default function ApartmentList({ isAdmin = false }) {
         </div>
       </section>
 
-      {detail && (
-        <div
-          className="drawer-backdrop"
-          onClick={() => setDetail(null)}
-        >
-          <section
-            className="detail-drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Chi tiết căn hộ"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="surface-heading">
-              <h3>Căn hộ {detail.apartmentNumber}</h3>
-              <button
-                className="icon-btn"
-                onClick={() => setDetail(null)}
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="drawer-content">
-              <h4>THÔNG TIN CĂN HỘ</h4>
-
-              <div className="detail-fields">
-                <p>
-                  <span>Mã căn hộ</span>
-                  <strong>{detail.id}</strong>
-                </p>
-                <p>
-                  <span>Số căn hộ</span>
-                  <strong>{detail.apartmentNumber}</strong>
-                </p>
-                <p>
-                  <span>Tầng</span>
-                  <strong>{detail.floor}</strong>
-                </p>
-                <p>
-                  <span>Diện tích</span>
-                  <strong>{formatArea(detail.area)}</strong>
-                </p>
-                <p>
-                  <span>Loại căn hộ</span>
-                  <strong>{detail.apartmentType}</strong>
-                </p>
-              </div>
-
-              {isAdmin && (
-                <button
-                  className="btn btn-primary"
-                  onClick={() => openEdit(detail)}
-                >
-                  Chỉnh sửa căn hộ
-                </button>
-              )}
-            </div>
-          </section>
-        </div>
-      )}
-
-      {isAdmin && formOpen && (
+      {manage && formOpen && (
         <div
           className="modal-backdrop"
           onClick={() => !saving && setFormOpen(false)}

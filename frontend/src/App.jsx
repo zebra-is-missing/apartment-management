@@ -5,10 +5,12 @@ import {
   Route,
   Routes,
   useLocation,
+  useSearchParams,
 } from "react-router-dom";
 
 // Account
 import LoginPage from "./features/account/pages/LoginPage";
+import AccountPage from "./features/account/pages/AccountPage";
 import RegisterPage from "./features/account/pages/RegisterPage";
 import {
   AUTH_CHANGED_EVENT,
@@ -23,6 +25,7 @@ import ApartmentFeeList from "./features/fees/pages/ApartmentFeeList";
 
 // Apartment
 import ApartmentList from "./features/apartments/pages/ApartmentList";
+import ApartmentDetailsPage from "./features/apartments/pages/ApartmentDetailsPage";
 
 // Payment
 import FeeCollectionPage from "./features/payment/pages/FeeCollectionPage";
@@ -30,7 +33,8 @@ import PaymentHistoryPage from "./features/payment/pages/PaymentHistoryPage";
 import PaymentStatisticsPage from "./features/payment/pages/PaymentStatisticsPage";
 import PaymentDebtPage from "./features/payment/pages/PaymentDebtPage";
 import PaymentOverviewPage from "./features/payment/pages/PaymentOverviewPage";
-import MockSettingsPage from "./features/payment/pages/MockSettingsPage";
+import BuildingSettingsPage from "./features/apartments/pages/BuildingSettingsPage";
+import ResidentDetailsPage from "./features/residents/pages/ResidentDetailsPage";
 
 //Residents
 import ResidentsPage from "./features/residents/pages/ResidentsPage";
@@ -39,19 +43,24 @@ import ResidentsPage from "./features/residents/pages/ResidentsPage";
 import MainLayout from "./layouts/MainLayout";
 
 function FeesPage({ isAdmin }) {
-  const [page, setPage] = useState("fees");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const page = searchParams.get("tab") === "apartmentFees" ? "apartmentFees" : "fees";
+
+  function setPage(tab) {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (tab === "apartmentFees") next.set("tab", tab);
+      else next.delete("tab");
+      return next;
+    });
+  }
 
   return (
     <div style={{ padding: "20px" }}>
-      <nav
-        style={{
-          display: "flex",
-          gap: "12px",
-          marginBottom: "24px",
-        }}
-      >
+      <nav className="apartment-section-actions" aria-label="Loại phí và khoản thu" style={{ marginBottom: 24 }}>
         <button
           type="button"
+          aria-pressed={page === "fees"}
           className={`btn ${page === "fees" ? "btn-primary" : "btn-secondary"}`}
           onClick={() => setPage("fees")}
         >
@@ -63,6 +72,7 @@ function FeesPage({ isAdmin }) {
           className={`btn ${
             page === "apartmentFees" ? "btn-primary" : "btn-secondary"
           }`}
+          aria-pressed={page === "apartmentFees"}
           onClick={() => setPage("apartmentFees")}
         >
           {isAdmin ? "Quản lý khoản thu" : "Danh sách khoản thu"}
@@ -185,20 +195,31 @@ export default function App() {
           {/* Apartment - dữ liệu thật */}
           <Route
             path="apartments"
-            element={<ApartmentList isAdmin={isAdmin} />}
+            element={<ApartmentList />}
           />
+
+          <Route path="apartments/:apartmentId" element={<ApartmentDetailsPage />} />
+
+          <Route path="account" element={<AccountPage account={currentAccount} isAdmin={isAdmin} />} />
 
           {/* Residents */}
           <Route path="residents" element={<ResidentsPage isAdmin={isAdmin} />} />
+
+          <Route path="residents/:residentId" element={<ResidentDetailsPage isAdmin={isAdmin} />} />
 
           {/* Settings - chỉ Ban quản trị */}
           <Route
             path="settings"
             element={
               <RequireAdmin account={currentAccount}>
-                <MockSettingsPage />
+                <BuildingSettingsPage />
               </RequireAdmin>
             }
+          />
+
+          <Route
+            path="settings/apartments"
+            element={<RequireAdmin account={currentAccount}><ApartmentList key="setup" manage /></RequireAdmin>}
           />
 
           {/* Reports */}

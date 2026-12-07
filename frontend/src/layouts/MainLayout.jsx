@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import PaymentIcon from '../features/payment/components/PaymentIcon'
 import useRemote from '../features/payment/hooks/useRemote'
-import { workspaceApi } from '../features/payment/api/workspaceApi'
-import { readableLabel } from '../features/payment/utils/labels'
+import { apartmentApi } from '../features/apartments/api/apartmentApi'
+import { apartmentPath } from '../features/apartments/apartmentPaths'
 import { getRoleLabel, isAdminRole } from '../features/account/utils/roles'
 import './Dashboard.css'
 import './PaymentMotion.css'
@@ -11,13 +11,13 @@ import './PaymentMotion.css'
 const pages = [
   { path: '/', label: 'Bảng điều khiển', icon: 'grid', group: 'TỔNG QUAN' },
   { path: '/apartments', label: 'Căn hộ', icon: 'building', group: 'QUẢN LÝ' },
-  { path: '/fees', label: 'Loại phí & Khoản thu', icon: 'debt' },
   { path: '/residents', label: 'Cư dân', icon: 'users' },
+  { path: '/fees', label: 'Loại phí & Khoản thu', icon: 'debt' },
   { path: '/payments', label: 'Tổng quan thanh toán', icon: 'wallet', group: 'TÀI CHÍNH' },
   { path: '/payments/fees', label: 'Thu phí căn hộ', icon: 'debt' },
   { path: '/payments/history', label: 'Lịch sử giao dịch', icon: 'history' },
   { path: '/reports', label: 'Báo cáo', icon: 'chart', group: 'PHÂN TÍCH' },
-  { path: '/settings', label: 'Cài đặt', icon: 'settings', group: 'HỆ THỐNG', mock: true, adminOnly: true },
+  { path: '/settings', label: 'Thiết lập hệ thống', icon: 'settings', group: 'HỆ THỐNG', adminOnly: true },
 ]
 
 function getInitials(account) {
@@ -32,17 +32,18 @@ function getInitials(account) {
 export default function MainLayout({ account, onLogout }) {
   const [collapsed, setCollapsed] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
-  const [search, setSearch] = useState('')
+  const profileArea = useRef(null)
   const [profile, setProfile] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
-  const catalog = useRemote(workspaceApi.options)
+
 
   const isAdmin = isAdminRole(account?.role)
   const visiblePages = pages.filter((p) => !p.adminOnly || isAdmin)
 
   const current =
-    visiblePages.find((p) => p.path === location.pathname) ??
+    visiblePages.find((p) => p.path === location.pathname ||
+      (['/apartments', '/residents', '/settings'].includes(p.path) && location.pathname.startsWith(p.path + '/'))) ??
     visiblePages.find(
       (p) =>
         p.path ===
@@ -51,23 +52,11 @@ export default function MainLayout({ account, onLogout }) {
           : '/reports')
     )
 
-  const normalize = (value) =>
-    String(value)
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/đ/g, 'd')
-      .toLowerCase()
-
-  const results = (catalog.data?.apartments ?? [])
-    .filter((row) =>
-      normalize(`${row.id} ${row.label}`).includes(normalize(search))
-    )
-    .slice(0, 12)
-
   useEffect(() => {
     const key = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
+        setProfile(false)
         setSearchOpen(true)
       }
       if (e.key === 'Escape') {
@@ -78,6 +67,15 @@ export default function MainLayout({ account, onLogout }) {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [])
+
+  useEffect(() => {
+    if (!profile) return
+    const closeOutside = (event) => {
+      if (!profileArea.current?.contains(event.target)) setProfile(false)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [profile])
 
   const roleLabel = getRoleLabel(account?.role)
   const displayName = account?.fullName || account?.username || 'Tài khoản'
@@ -101,13 +99,12 @@ export default function MainLayout({ account, onLogout }) {
 
         <nav className="nav-menu" aria-label="Điều hướng hệ thống">
           {visiblePages
-            .filter((p) => !p.mock)
             .map((p) => (
               <div className="nav-group-item" key={p.path}>
                 {p.group && <div className="nav-section-title">{p.group}</div>}
                 <NavLink
                   to={p.path}
-                  end
+                  end={!['/apartments', '/residents', '/settings'].includes(p.path)}
                   title={p.label}
                   className={({ isActive }) =>
                     `nav-item ${
@@ -129,28 +126,6 @@ export default function MainLayout({ account, onLogout }) {
               </div>
             ))}
 
-          <details className="mock-navigation" open={current?.mock}>
-            <summary>Mô phỏng giao diện</summary>
-            {visiblePages
-              .filter((p) => p.mock)
-              .map((p) => (
-                <div className="nav-group-item" key={p.path}>
-                  {p.group && <div className="nav-section-title">{p.group}</div>}
-                  <NavLink
-                    to={p.path}
-                    end
-                    title={`${p.label} · mô phỏng`}
-                    className={({ isActive }) =>
-                      `nav-item ${isActive ? 'active' : ''}`
-                    }
-                  >
-                    <PaymentIcon name={p.icon} />
-                    <span className="nav-label">{p.label}</span>
-                    <span className="nav-mock">Mẫu</span>
-                  </NavLink>
-                </div>
-              ))}
-          </details>
         </nav>
 
         <div className="sidebar-scope-note">
@@ -181,7 +156,7 @@ export default function MainLayout({ account, onLogout }) {
                 <PaymentIcon name="building" /> BlueMoon
               </NavLink>
               <PaymentIcon name="chevron" size={14} />
-              <strong aria-current="page">{current?.label}</strong>
+              <strong aria-current="page">{location.pathname === '/account' ? 'Tài khoản' : current?.label}</strong>
             </nav>
           </div>
 
@@ -189,10 +164,10 @@ export default function MainLayout({ account, onLogout }) {
             <button className="header-search" onClick={() => setSearchOpen(true)}>
               <PaymentIcon name="search" />
               <span>Tìm căn hộ…</span>
-              <kbd>⌘K</kbd>
+              <kbd>Ctrl / ⌘ K</kbd>
             </button>
 
-            <div className="profile-area">
+            <div className="profile-area" ref={profileArea} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setProfile(false) }}>
               <button
                 className="profile-button"
                 aria-expanded={profile}
@@ -210,15 +185,11 @@ export default function MainLayout({ account, onLogout }) {
 
               {profile && (
                 <div className="profile-popover">
-                  <strong>{displayName}</strong>
-                  <p>
-                    @{account?.username} · Vai trò: <strong>{roleLabel}</strong>
-                    <br />
-                    {isAdmin
-                      ? 'Có đầy đủ quyền quản lý và thu phí.'
-                      : 'Chỉ được thu tiền và xem dữ liệu.'}
-                  </p>
-
+                  <nav className="profile-actions" aria-label="Tài khoản người dùng" onClick={() => setProfile(false)}>
+                    <NavLink to="/account">Hồ sơ cá nhân</NavLink>
+                    <NavLink to="/account?tab=password">Đổi mật khẩu</NavLink>
+                    {isAdmin && <NavLink to="/account?tab=manage">Nhân sự và phân quyền</NavLink>}
+                  </nav>
                   <button
                     className="btn btn-secondary"
                     onClick={() => {
@@ -258,8 +229,32 @@ export default function MainLayout({ account, onLogout }) {
         </footer>
       </div>
 
-      {searchOpen && (
-        <div className="modal-backdrop" onClick={() => setSearchOpen(false)}>
+      {searchOpen && <ApartmentSearch onClose={() => setSearchOpen(false)} />}
+    </div>
+  )
+}
+
+const loadApartments = (_, options) => apartmentApi.getAll(options)
+
+function normalizeNumber(value) {
+  return String(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/^\s*(?:can ho|can|phong)\s+/u, '').replace(/[\s-]+/g, '')
+}
+
+function ApartmentSearch({ onClose }) {
+  const navigate = useNavigate()
+  const [search, setSearch] = useState('')
+  const catalog = useRemote(loadApartments)
+  const query = normalizeNumber(search)
+  const results = (catalog.data ?? []).filter(row => normalizeNumber(row.apartmentNumber).includes(query))
+    .sort((a, b) => Number(normalizeNumber(b.apartmentNumber) === query) - Number(normalizeNumber(a.apartmentNumber) === query)
+      || a.apartmentNumber.localeCompare(b.apartmentNumber, 'vi', { numeric: true }))
+  function openApartment(id) {
+    onClose()
+    navigate(apartmentPath(id))
+  }
+  return (
+        <div className="modal-backdrop" onClick={() => onClose()}>
           <section
             className="modal-card search-dialog"
             role="dialog"
@@ -272,7 +267,7 @@ export default function MainLayout({ account, onLogout }) {
               <button
                 className="icon-btn"
                 aria-label="Đóng tìm kiếm"
-                onClick={() => setSearchOpen(false)}
+                onClick={() => onClose()}
               >
                 ×
               </button>
@@ -282,9 +277,12 @@ export default function MainLayout({ account, onLogout }) {
                 <PaymentIcon name="search" />
                 <input
                   autoFocus
-                  placeholder="Nhập tên hoặc mã căn hộ…"
-                  aria-label="Tìm căn hộ thật"
+                  placeholder="Nhập số căn hộ, ví dụ BM-0601…"
+                  aria-label="Số căn hộ"
                   value={search}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && results.length) openApartment(results[0].id)
+                  }}
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </label>
@@ -302,18 +300,14 @@ export default function MainLayout({ account, onLogout }) {
                   <button
                     className="search-result"
                     key={row.id}
-                    onClick={() => {
-                      setSearchOpen(false)
-                      setSearch('')
-                      navigate(`/payments/collect?apartmentId=${row.id}`)
-                    }}
+                    onClick={() => openApartment(row.id)}
                   >
                     <span className="fee-icon tone-purple">
                       <PaymentIcon name="building" />
                     </span>
                     <span>
-                      Căn {readableLabel(row.label)}
-                      <small>Mở khoản thu thực tế · mã {row.id}</small>
+                      Căn {row.apartmentNumber}
+                      <small>Tầng {row.floor}</small>
                     </span>
                     <PaymentIcon name="chevron" size={16} />
                   </button>
@@ -324,7 +318,5 @@ export default function MainLayout({ account, onLogout }) {
             </div>
           </section>
         </div>
-      )}
-    </div>
   )
 }

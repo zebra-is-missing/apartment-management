@@ -3,7 +3,6 @@ import { Link, useNavigate } from "react-router-dom";
 
 import AuthLayout from "../components/AuthLayout";
 import { accountApi } from "../api/accountApi";
-import { ROLE_OPTIONS, ROLES } from "../utils/roles";
 
 const initialForm = {
   username: "",
@@ -12,7 +11,7 @@ const initialForm = {
   confirmPassword: "",
   fullName: "",
   phone: "",
-  role: ROLES.COLLECTOR,
+  setupCode: "",
 };
 
 export default function RegisterPage() {
@@ -60,18 +59,18 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      await accountApi.register({
+      const result = await accountApi.register({
         username,
         email,
         password: form.password,
         fullName,
         phone: form.phone.trim(),
-        role: form.role,
+        ...(form.setupCode.trim() ? { setupCode: form.setupCode.trim() } : {}),
       });
 
       navigate("/login", {
         replace: true,
-        state: { registered: true, role: form.role },
+        state: { registered: result.status, username },
       });
     } catch (err) {
       setError(err.message);
@@ -83,7 +82,7 @@ export default function RegisterPage() {
   return (
     <AuthLayout
       title="Tạo tài khoản"
-      subtitle="Đăng ký tài khoản theo vai trò trong hệ thống BlueMoon."
+      subtitle="Gửi yêu cầu tài khoản để Ban quản trị xác minh và kích hoạt."
     >
       <form className="auth-form" onSubmit={handleSubmit}>
         {error && (
@@ -91,32 +90,6 @@ export default function RegisterPage() {
             {error}
           </div>
         )}
-
-        <div className="auth-field">
-          <span>Vai trò tài khoản</span>
-          <div className="role-choice-list" role="radiogroup" aria-label="Vai trò tài khoản">
-            {ROLE_OPTIONS.map((option) => (
-              <label
-                key={option.id}
-                className={`role-choice-card ${
-                  form.role === option.id ? "is-selected" : ""
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="role"
-                  value={option.id}
-                  checked={form.role === option.id}
-                  onChange={() => updateField("role", option.id)}
-                />
-                <span>
-                  <strong>{option.label}</strong>
-                  <small>{option.description}</small>
-                </span>
-              </label>
-            ))}
-          </div>
-        </div>
 
         <label className="auth-field">
           Họ và tên
@@ -193,6 +166,15 @@ export default function RegisterPage() {
             placeholder="Nhập lại mật khẩu"
           />
         </label>
+
+        <details>
+          <summary>Thiết lập Ban quản trị lần đầu</summary>
+          <label className="auth-field">
+            Mã thiết lập do người vận hành cung cấp
+            <input type="password" maxLength={256} autoComplete="off" value={form.setupCode}
+              onChange={(event) => updateField("setupCode", event.target.value)} />
+          </label>
+        </details>
 
         <button
           type="submit"

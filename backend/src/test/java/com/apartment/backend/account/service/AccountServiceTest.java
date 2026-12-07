@@ -20,6 +20,8 @@ import static org.mockito.Mockito.*;
 
 class AccountServiceTest {
 
+    private static final String SETUP_CODE = "test-only-setup-code-123456";
+
     private AccountRepository repository;
     private PasswordEncoder passwordEncoder;
     private AccountService service;
@@ -28,7 +30,7 @@ class AccountServiceTest {
     void setUp() {
         repository = mock(AccountRepository.class);
         passwordEncoder = new BCryptPasswordEncoder();
-        service = new AccountService(repository, passwordEncoder);
+        service = new AccountService(repository, passwordEncoder, SETUP_CODE);
     }
 
     @Test
@@ -47,7 +49,7 @@ class AccountServiceTest {
         Account saved = service.register(req);
 
         assertEquals(RoleConstants.COLLECTOR, saved.getRole());
-        assertEquals("ACTIVE", saved.getStatus());
+        assertEquals("PENDING", saved.getStatus());
     }
 
     @Test
@@ -68,11 +70,90 @@ class AccountServiceTest {
     }
 
     @Test
+    void publicRegistrationCannotCreateAdmin() {
+        RegisterRequest request = new RegisterRequest();
+        request.setRole(RoleConstants.ADMIN);
+
+        var error = assertThrows(ResponseStatusException.class, () -> service.register(request));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void unverifiedLegacyAdminCannotGrantAccess() {
+        Account legacy = new Account();
+        org.springframework.test.util.ReflectionTestUtils.setField(legacy, "id", 1L);
+        legacy.setStatus("ACTIVE");
+        legacy.setRole(RoleConstants.ADMIN);
+        when(repository.lockAccounts(java.util.List.of(1L, 2L))).thenReturn(java.util.List.of(legacy));
+
+        var error = assertThrows(ResponseStatusException.class,
+                () -> service.updateRole(1L, 2L, RoleConstants.ADMIN));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void setupRequiresCorrectCodeAndCanOnlyBeUsedBeforeAnAdminExists() {
+        Account applicant = new Account();
+        org.springframework.test.util.ReflectionTestUtils.setField(applicant, "id", 1L);
+        applicant.setStatus("ACTIVE");
+        applicant.setRole(RoleConstants.COLLECTOR);
+        when(repository.findFirstByOrderByIdAsc()).thenReturn(Optional.of(applicant));
+        when(repository.lockAccounts(java.util.List.of(1L))).thenReturn(java.util.List.of(applicant));
+        when(repository.saveAndFlush(applicant)).thenReturn(applicant);
+
+        var invalid = assertThrows(ResponseStatusException.class,
+                () -> service.setupFirstAdmin(1L, "wrong-code"));
+        assertEquals(HttpStatus.FORBIDDEN, invalid.getStatusCode());
+
+        assertEquals(RoleConstants.VERIFIED_ADMIN, service.setupFirstAdmin(1L, SETUP_CODE).getRole());
+
+        when(repository.existsByRole(RoleConstants.VERIFIED_ADMIN)).thenReturn(true);
+        assertFalse(service.isAdminSetupAvailable());
+        var consumed = assertThrows(ResponseStatusException.class,
+                () -> service.setupFirstAdmin(1L, SETUP_CODE));
+        assertEquals(HttpStatus.CONFLICT, consumed.getStatusCode());
+        verify(repository).saveAndFlush(applicant);
+    }
+
+    @Test
+    void pendingAccountNeedsApprovalAndLockEndsAccess() {
+        Account admin = new Account();
+        org.springframework.test.util.ReflectionTestUtils.setField(admin, "id", 1L);
+        admin.setRole(RoleConstants.VERIFIED_ADMIN);
+        admin.setStatus("ACTIVE");
+        Account staff = new Account();
+        org.springframework.test.util.ReflectionTestUtils.setField(staff, "id", 2L);
+        staff.setUsername("staff");
+        staff.setPasswordHash(passwordEncoder.encode("password01"));
+        staff.setStatus("PENDING");
+        staff.setRole(RoleConstants.COLLECTOR);
+        when(repository.findByUsername("staff")).thenReturn(Optional.of(staff));
+        when(repository.lockAccounts(java.util.List.of(1L, 2L))).thenReturn(java.util.List.of(admin, staff));
+        when(repository.saveAndFlush(staff)).thenReturn(staff);
+
+        LoginRequest login = new LoginRequest();
+        login.setUsername("staff");
+        login.setPassword("password01");
+        assertEquals(HttpStatus.FORBIDDEN,
+                assertThrows(ResponseStatusException.class, () -> service.login(login)).getStatusCode());
+        assertEquals("ACTIVE", service.updateStatus(1L, 2L, "ACTIVE").getStatus());
+        assertEquals(staff, service.login(login));
+
+        assertEquals("LOCKED", service.updateStatus(1L, 2L, "LOCKED").getStatus());
+        assertEquals(HttpStatus.FORBIDDEN,
+                assertThrows(ResponseStatusException.class, () -> service.login(login)).getStatusCode());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
+                () -> service.updateStatus(1L, 2L, "ACTIVE")).getStatusCode());
+    }
+
+    @Test
     void login_shouldSucceedWhenActorRoleMatches() {
         Account admin = new Account();
         admin.setUsername("admin01");
         admin.setPasswordHash(passwordEncoder.encode("secret1234"));
-        admin.setRole(RoleConstants.ADMIN);
+        admin.setRole(RoleConstants.VERIFIED_ADMIN);
         admin.setStatus("ACTIVE");
 
         when(repository.findByUsername("admin01")).thenReturn(Optional.of(admin));
@@ -83,7 +164,7 @@ class AccountServiceTest {
         req.setRole(RoleConstants.ADMIN);
 
         Account loggedIn = service.login(req);
-        assertEquals(RoleConstants.ADMIN, loggedIn.getRole());
+        assertEquals(RoleConstants.VERIFIED_ADMIN, loggedIn.getRole());
     }
 
     @Test

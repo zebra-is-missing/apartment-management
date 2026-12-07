@@ -38,9 +38,23 @@ async function request(path = "", options = {}) {
 }
 
 export const residentApi = {
-    getAll: () => request(),
+    getAll: (options) => request("", options),
 
-    getById: (id) => request(`/${id}`),
+    getByApartmentId: (id, options) =>
+        request(`?${new URLSearchParams({ apartmentId: id })}`, options),
+
+    listDeclarations: (residentId) => request(`/${residentId}/declarations`),
+
+    saveDeclaration: (residentId, declarationId, data) =>
+        request(`/${residentId}/declarations${declarationId ? `/${declarationId}` : ""}`, {
+            method: declarationId ? "PUT" : "POST",
+            body: JSON.stringify(data),
+        }),
+
+    removeDeclaration: (residentId, declarationId) =>
+        request(`/${residentId}/declarations/${declarationId}`, { method: "DELETE" }),
+
+    getById: (id, options) => request(`/${id}`, options),
 
     create: (data) =>
         request("", {

@@ -2,7 +2,7 @@ import axiosClient from "../../../api/axiosClient";
 
 const API_URL = "/fees";
 
-export const getAllFees = async () => axiosClient.get(API_URL);
+export const getAllFees = async (options) => axiosClient.get(API_URL, options);
 
 export const getFeeById = async (id) => axiosClient.get(`${API_URL}/${id}`);
 

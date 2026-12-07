@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { Navigate, useSearchParams } from "react-router-dom";
+import { apartmentResidentsPath } from "../../apartments/apartmentPaths";
 import { apartmentApi } from "../../apartments/api/apartmentApi";
 import { residentApi } from "../api/residentApi";
 import ResidentForm from "../component/ResidentForm";
@@ -20,13 +22,13 @@ const EMPTY_FORM = {
     moveOutDate: "",
 };
 
-const STATUS_TEXT = {
-    RESIDING: "Đang cư trú",
-    MOVED_OUT: "Đã chuyển đi",
-    UNASSIGNED: "Chưa gán căn hộ",
-};
-
 export default function ResidentsPage({ isAdmin }) {
+    const [params] = useSearchParams();
+    const id = params.get("apartmentId");
+    return id ? <Navigate replace to={apartmentResidentsPath(id)} /> : <ResidentDirectory isAdmin={isAdmin} />;
+}
+
+function ResidentDirectory({ isAdmin }) {
     const [residents, setResidents] = useState([]);
     const [apartments, setApartments] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -37,9 +39,6 @@ export default function ResidentsPage({ isAdmin }) {
     const [genderFilter, setGenderFilter] = useState("");
     const [apartmentFilter, setApartmentFilter] = useState("");
     const [statusFilter, setStatusFilter] = useState("");
-    const [selectedApartmentId, setSelectedApartmentId] = useState("");
-
-    const [detail, setDetail] = useState(null);
     const [formOpen, setFormOpen] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [form, setForm] = useState(EMPTY_FORM);
@@ -123,13 +122,6 @@ export default function ResidentsPage({ isAdmin }) {
         });
     }, [residents, search, genderFilter, apartmentFilter, statusFilter]);
 
-    const residentsInSelectedApartment = useMemo(() => {
-        if (!selectedApartmentId) return [];
-        return residents.filter(
-            (r) => String(r.apartmentId ?? "") === String(selectedApartmentId)
-        );
-    }, [residents, selectedApartmentId]);
-
     const residingCount = residents.filter(
         (r) => r.residencyStatus === "RESIDING"
     ).length;
@@ -165,7 +157,6 @@ export default function ResidentsPage({ isAdmin }) {
                 ? String(resident.moveOutDate).slice(0, 10)
                 : "",
         });
-        setDetail(null);
         setError("");
         setSuccess("");
         setFormOpen(true);
@@ -245,9 +236,6 @@ export default function ResidentsPage({ isAdmin }) {
 
         try {
             await residentApi.remove(resident.id);
-            if (detail?.id === resident.id) {
-                setDetail(null);
-            }
             if (editingId === resident.id) {
                 closeForm();
             }
@@ -263,10 +251,7 @@ export default function ResidentsPage({ isAdmin }) {
             <div className="page-header">
                 <div>
                     <div className="page-eyebrow">QUẢN LÝ · CƯ DÂN</div>
-                    <h2>Quản lý cư dân</h2>
-                    <p className="muted-text">
-                        Quản lý thông tin, căn hộ liên kết và trạng thái cư trú BlueMoon.
-                    </p>
+                    <h2>Cư dân</h2>
                 </div>
 
                 {isAdmin && (
@@ -344,7 +329,7 @@ export default function ResidentsPage({ isAdmin }) {
                         <PaymentIcon name="search" />
                         <input
                             aria-label="Tìm cư dân"
-                            placeholder="Tìm theo họ tên, số điện thoại hoặc CCCD..."
+                            placeholder={isAdmin ? "Tìm theo tên, số điện thoại hoặc CCCD…" : "Tìm theo tên cư dân…"}
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                         />
@@ -374,7 +359,7 @@ export default function ResidentsPage({ isAdmin }) {
                         <option value="UNASSIGNED">Chưa gán căn hộ</option>
                     </select>
 
-                    <select
+                    {isAdmin && <select
                         aria-label="Lọc theo giới tính"
                         value={genderFilter}
                         onChange={(e) => setGenderFilter(e.target.value)}
@@ -383,185 +368,18 @@ export default function ResidentsPage({ isAdmin }) {
                         <option value="Nam">Nam</option>
                         <option value="Nữ">Nữ</option>
                         <option value="Khác">Khác</option>
-                    </select>
+                    </select>}
                 </div>
 
                 <ResidentTable
                     residents={filtered}
                     totalCount={residents.length}
                     loading={loading}
-                    onDetail={(resident) => setDetail(resident)}
+                    showPrivate={isAdmin}
                     onEdit={isAdmin ? openEdit : undefined}
                     onDelete={isAdmin ? handleDelete : undefined}
                 />
             </section>
-
-            <section className="surface" style={{ marginTop: 20 }}>
-                <div className="surface-heading">
-                    <div>
-                        <h3>Xem cư dân theo căn hộ</h3>
-                        <p className="muted-text">
-                            Chọn một căn hộ để xem danh sách nhân khẩu đang liên kết.
-                        </p>
-                    </div>
-
-                    <select
-                        aria-label="Chọn căn hộ cần xem"
-                        value={selectedApartmentId}
-                        onChange={(e) => setSelectedApartmentId(e.target.value)}
-                    >
-                        <option value="">-- Chọn căn hộ --</option>
-                        {apartments.map((apt) => (
-                            <option key={apt.id} value={apt.id}>
-                                Phòng {apt.apartmentNumber} (Tầng {apt.floor})
-                            </option>
-                        ))}
-                    </select>
-                </div>
-
-                {selectedApartmentId ? (
-                    residentsInSelectedApartment.length > 0 ? (
-                        <div className="table-responsive">
-                            <table className="data-table">
-                                <thead>
-                                <tr>
-                                    <th>Họ và tên</th>
-                                    <th>Vai trò / Quan hệ</th>
-                                    <th>Ngày dọn vào</th>
-                                    <th>Trạng thái</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                {residentsInSelectedApartment.map((r) => (
-                                    <tr key={r.id}>
-                                        <td>
-                                            <strong>{r.fullName}</strong>
-                                        </td>
-                                        <td>
-                                            {r.isHeadOfHousehold
-                                                ? "Chủ hộ"
-                                                : r.relationshipToHead || "-"}
-                                        </td>
-                                        <td>{r.moveInDate || "-"}</td>
-                                        <td>
-                                            {STATUS_TEXT[r.residencyStatus] ||
-                                                "-"}
-                                        </td>
-                                    </tr>
-                                ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    ) : (
-                        <div className="state-box">
-                            Căn hộ này chưa có cư dân nào.
-                        </div>
-                    )
-                ) : (
-                    <div className="state-box">
-                        Vui lòng chọn căn hộ ở góc trên để xem danh sách cư dân.
-                    </div>
-                )}
-            </section>
-
-            {detail && (
-                <div
-                    className="drawer-backdrop"
-                    onClick={() => setDetail(null)}
-                >
-                    <section
-                        className="detail-drawer"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label="Chi tiết cư dân"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="surface-heading">
-                            <h3>{detail.fullName}</h3>
-                            <button
-                                type="button"
-                                className="icon-btn"
-                                onClick={() => setDetail(null)}
-                                aria-label="Đóng chi tiết"
-                            >
-                                ×
-                            </button>
-                        </div>
-
-                        <div className="drawer-content">
-                            <h4>THÔNG TIN CƯ DÂN</h4>
-
-                            <div className="detail-fields">
-                                <p>
-                                    <span>Mã cư dân</span>
-                                    <strong>{detail.id}</strong>
-                                </p>
-                                <p>
-                                    <span>Họ và tên</span>
-                                    <strong>{detail.fullName}</strong>
-                                </p>
-                                <p>
-                                    <span>Ngày sinh</span>
-                                    <strong>{detail.dateOfBirth || "-"}</strong>
-                                </p>
-                                <p>
-                                    <span>Giới tính</span>
-                                    <strong>{detail.gender || "-"}</strong>
-                                </p>
-                                <p>
-                                    <span>Số điện thoại</span>
-                                    <strong>{detail.phoneNumber || "-"}</strong>
-                                </p>
-                                <p>
-                                    <span>CCCD/CMND</span>
-                                    <strong>{detail.idCardNumber || "-"}</strong>
-                                </p>
-                                <p>
-                                    <span>Căn hộ</span>
-                                    <strong>
-                                        {detail.apartmentNumber
-                                            ? `Phòng ${detail.apartmentNumber}`
-                                            : "Chưa gán"}
-                                    </strong>
-                                </p>
-                                <p>
-                                    <span>Vai trò / Quan hệ</span>
-                                    <strong>
-                                        {detail.isHeadOfHousehold
-                                            ? "Chủ hộ"
-                                            : detail.relationshipToHead || "-"}
-                                    </strong>
-                                </p>
-                                <p>
-                                    <span>Ngày dọn vào</span>
-                                    <strong>{detail.moveInDate || "-"}</strong>
-                                </p>
-                                <p>
-                                    <span>Ngày chuyển đi</span>
-                                    <strong>{detail.moveOutDate || "-"}</strong>
-                                </p>
-                                <p>
-                                    <span>Trạng thái cư trú</span>
-                                    <strong>
-                                        {STATUS_TEXT[detail.residencyStatus] ||
-                                            "-"}
-                                    </strong>
-                                </p>
-                            </div>
-
-                            {isAdmin && (
-                                <button
-                                    type="button"
-                                    className="btn btn-primary"
-                                    onClick={() => openEdit(detail)}
-                                >
-                                    Chỉnh sửa cư dân
-                                </button>
-                            )}
-                        </div>
-                    </section>
-                </div>
-            )}
 
             <ResidentForm
                 open={isAdmin && formOpen}

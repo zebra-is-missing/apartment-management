@@ -39,9 +39,9 @@ async function request(path = "", options = {}) {
 }
 
 export const apartmentApi = {
-  getAll: () => request(),
+  getAll: (options) => request("", options),
 
-  getById: (id) => request(`/${id}`),
+  getById: (id, options) => request(`/${id}`, options),
 
   create: (data) =>
     request("", {

@@ -59,8 +59,15 @@ public class AuthInterceptor implements HandlerInterceptor {
     }
 
     private boolean isAllowedForCollector(String method, String path) {
+        if ("/api/auth/accounts".equals(path) || path.startsWith("/api/auth/accounts/")) {
+            return false;
+        }
+        if (HttpMethod.PUT.matches(method)) {
+            return "/api/auth/me".equals(path) || "/api/auth/me/password".equals(path)
+                    || "/api/auth/me/admin-setup".equals(path);
+        }
         if (HttpMethod.GET.matches(method) || HttpMethod.HEAD.matches(method)) {
-            return true;
+            return !path.startsWith("/api/residents/") || !path.contains("/declarations");
         }
         if (HttpMethod.POST.matches(method)) {
             return "/api/payments".equals(path)

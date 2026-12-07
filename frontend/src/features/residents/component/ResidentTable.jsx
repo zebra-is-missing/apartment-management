@@ -1,3 +1,6 @@
+import { Link } from "react-router-dom";
+import { occupancyOn } from "../../apartments/apartmentOverview";
+import { apartmentPath } from "../../apartments/apartmentPaths";
 import PaymentIcon from "../../payment/components/PaymentIcon";
 
 const STATUS_LABELS = {
@@ -10,7 +13,8 @@ export default function ResidentTable({
                                           residents,
                                           totalCount,
                                           loading,
-                                          onDetail,
+                                          showPrivate,
+                                          apartmentId,
                                           onEdit,
                                           onDelete,
                                       }) {
@@ -21,19 +25,21 @@ export default function ResidentTable({
                     <thead>
                     <tr>
                         <th>Cư dân</th>
-                        <th>Căn hộ</th>
+                        {!apartmentId && <th>Căn hộ</th>}
                         <th>Trạng thái</th>
-                        <th>Số điện thoại</th>
-                        <th>CCCD/CMND</th>
-                        <th>Thao tác</th>
+                        {showPrivate && <><th>Số điện thoại</th><th>CCCD/CMND</th></>}
+                        {(onEdit || onDelete) && <th>Thao tác</th>}
                     </tr>
                     </thead>
 
                     <tbody>
                     {residents.map((resident) => {
-                        const statusInfo =
-                            STATUS_LABELS[resident.residencyStatus] ||
-                            STATUS_LABELS.UNASSIGNED;
+                        const scopedLinks = (resident.apartments ?? [])
+                            .filter((link) => String(link.apartmentId) === apartmentId)
+                            .sort((left, right) => (right.moveInDate ?? "").localeCompare(left.moveInDate ?? ""));
+                        const scopedLink = scopedLinks.find((link) => occupancyOn(link) === "Đang cư trú") ?? scopedLinks[0];
+                        const statusInfo = STATUS_LABELS[resident.residencyStatus] || STATUS_LABELS.UNASSIGNED;
+                        const profilePath = `/residents/${resident.id}${apartmentId ? `?apartmentId=${encodeURIComponent(apartmentId)}` : ""}`;
 
                         return (
                             <tr key={resident.id}>
@@ -43,21 +49,20 @@ export default function ResidentTable({
                                                 <PaymentIcon name="users" />
                                             </span>
                                         <div>
-                                            <strong>{resident.fullName}</strong>
+                                            <Link className="apartment-record-link" to={profilePath}>{resident.fullName}</Link>
                                             <small>
-                                                ID: {resident.id} ·{" "}
-                                                {resident.gender || "-"}
+                                                ID: {resident.id}{showPrivate && resident.gender ? ` · ${resident.gender}` : ""}
                                             </small>
                                         </div>
                                     </div>
                                 </td>
 
-                                <td>
-                                    {resident.apartmentNumber ? (
+                                {!apartmentId && <td>
+                                    {resident.apartmentId != null ? (
                                         <div>
-                                            <strong>
-                                                Phòng {resident.apartmentNumber}
-                                            </strong>
+                                            <Link className="apartment-record-link" to={apartmentPath(resident.apartmentId)}>
+                                                {resident.apartmentNumber ?? `Căn hộ #${resident.apartmentId}`}
+                                            </Link>
                                             {resident.isHeadOfHousehold && (
                                                 <div>
                                                     <small>Chủ hộ</small>
@@ -67,18 +72,17 @@ export default function ResidentTable({
                                     ) : (
                                         "-"
                                     )}
-                                </td>
+                                </td>}
 
                                 <td>
-                                        <span className={`badge ${statusInfo.className}`}>
-                                            {statusInfo.text}
-                                        </span>
+                                    <span className={`badge ${scopedLink ? "badge-required" : statusInfo.className}`}>
+                                        {scopedLink ? occupancyOn(scopedLink) : statusInfo.text}
+                                    </span>
                                 </td>
 
-                                <td>{resident.phoneNumber || "-"}</td>
-                                <td>{resident.idCardNumber || "-"}</td>
+                                {showPrivate && <><td>{resident.phoneNumber || "-"}</td><td>{resident.idCardNumber || "-"}</td></>}
 
-                                <td>
+                                {(onEdit || onDelete) && <td>
                                     <div
                                         style={{
                                             display: "flex",
@@ -86,16 +90,6 @@ export default function ResidentTable({
                                             alignItems: "center",
                                         }}
                                     >
-                                        <button
-                                            type="button"
-                                            className="icon-btn"
-                                            title="Xem chi tiết"
-                                            aria-label="Xem chi tiết"
-                                            onClick={() => onDetail(resident)}
-                                        >
-                                            <PaymentIcon name="eye" />
-                                        </button>
-
                                         {onEdit && (
                                             <button
                                                 type="button"
@@ -116,7 +110,7 @@ export default function ResidentTable({
                                             </button>
                                         )}
                                     </div>
-                                </td>
+                                </td>}
                             </tr>
                         );
                     })}

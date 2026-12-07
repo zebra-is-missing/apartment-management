@@ -9,6 +9,9 @@ import com.apartment.backend.resident.entity.ApartmentResident;
 import com.apartment.backend.resident.entity.Resident;
 import com.apartment.backend.resident.repository.ApartmentResidentRepository;
 import com.apartment.backend.resident.repository.ResidentRepository;
+import com.apartment.backend.resident.repository.ResidenceDeclarationRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,15 +27,18 @@ public class ResidentService {
     private final ResidentRepository residentRepository;
     private final ApartmentResidentRepository apartmentResidentRepository;
     private final ApartmentRepository apartmentRepository;
+    private final ResidenceDeclarationRepository declarations;
 
     public ResidentService(
             ResidentRepository residentRepository,
             ApartmentResidentRepository apartmentResidentRepository,
-            ApartmentRepository apartmentRepository
+            ApartmentRepository apartmentRepository,
+            ResidenceDeclarationRepository declarations
     ) {
         this.residentRepository = Objects.requireNonNull(residentRepository);
         this.apartmentResidentRepository = Objects.requireNonNull(apartmentResidentRepository);
         this.apartmentRepository = Objects.requireNonNull(apartmentRepository);
+        this.declarations = declarations;
     }
 
     public List<ResidentResponse> getAllResidents(Long apartmentId, String status) {
@@ -88,6 +94,9 @@ public class ResidentService {
     public void deleteResident(Long id) {
         if (!residentRepository.existsById(id)) {
             throw new IllegalArgumentException("Không tìm thấy cư dân để xóa với ID: " + id);
+        }
+        if (declarations.existsByResidentId(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cư dân còn khai báo tạm trú hoặc tạm vắng.");
         }
         apartmentResidentRepository.deleteByResident_Id(id);
         residentRepository.deleteById(id);

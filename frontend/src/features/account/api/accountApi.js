@@ -1,3 +1,5 @@
+import axiosClient from "../../../api/axiosClient";
+
 const BASE_URL = "/api/auth";
 
 async function request(endpoint, { method = "POST", data, token } = {}) {
@@ -63,4 +65,13 @@ export const accountApi = {
 
   me: (token) =>
     request("/me", { method: "GET", token }),
+  getProfile: () => axiosClient.get("/auth/me"),
+  adminSetupAvailable: () => axiosClient.get("/auth/me/admin-setup"),
+  setupFirstAdmin: (code) => axiosClient.put("/auth/me/admin-setup", { code }),
+  updateProfile: (data) => axiosClient.put("/auth/me", data),
+  changePassword: (data) => axiosClient.put("/auth/me/password", data),
+  listAccounts: () => axiosClient.get("/auth/accounts"),
+  createAccount: (data) => axiosClient.post("/auth/accounts", data),
+  updateStatus: (id, status) => axiosClient.put(`/auth/accounts/${id}/status`, { status }),
+  updateRole: (id, role) => axiosClient.put(`/auth/accounts/${id}/role`, { role }),
 };

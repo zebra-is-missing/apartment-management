@@ -7,6 +7,8 @@ import com.apartment.backend.apartment.repository.ApartmentRepository;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -60,9 +62,14 @@ public class ApartmentService {
     }
 
     // PUT: Cập nhật căn hộ
+    @Transactional
     public Apartment update(Long id, ApartmentRequest request) {
-        Apartment apartment = getById(id);
+        Apartment apartment = getForUpdate(id);
         String number = normalize(request.getApartmentNumber());
+        if (!number.equals(apartment.getApartmentNumber()) && repository.hasReferences(id) != 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Căn hộ đã có lịch sử cư trú hoặc thu phí. Mã căn hộ cần được giữ nguyên.");
+        }
 
         if (repository.existsByApartmentNumberAndIdNot(number, id)) {
             throw new ResponseStatusException(
@@ -80,8 +87,27 @@ public class ApartmentService {
     }
 
     // DELETE: Xóa căn hộ
+    @Transactional
     public void delete(Long id) {
-        Apartment apartment = getById(id);
-        repository.delete(apartment);
+        Apartment apartment = getForUpdate(id);
+        if (repository.hasReferences(id) != 0) {
+            throw apartmentInUse();
+        }
+        try {
+            repository.delete(apartment);
+            repository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            throw apartmentInUse();
+        }
+    }
+
+    private Apartment getForUpdate(Long id) {
+        return repository.findForUpdate(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy căn hộ"));
+    }
+
+    private ResponseStatusException apartmentInUse() {
+        return new ResponseStatusException(HttpStatus.CONFLICT,
+                "Chỉ có thể xóa căn hộ nhập nhầm chưa có lịch sử cư trú hoặc thu phí.");
     }
 }

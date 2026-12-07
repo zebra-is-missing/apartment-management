@@ -4,26 +4,18 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import AuthLayout from "../components/AuthLayout";
 import { accountApi } from "../api/accountApi";
 import { saveAuthSession } from "../utils/authStorage";
-import { ROLE_OPTIONS, ROLES } from "../utils/roles";
 
 export default function LoginPage({ onLogin }) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const initialRole =
-    location.state?.role === ROLES.ADMIN ? ROLES.ADMIN : ROLES.COLLECTOR;
-
-  const [selectedRole, setSelectedRole] = useState(initialRole);
   const [form, setForm] = useState({
-    username: "",
+    username: location.state?.username ?? "",
     password: "",
   });
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
-  const activeRoleInfo =
-    ROLE_OPTIONS.find((item) => item.id === selectedRole) ?? ROLE_OPTIONS[0];
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -33,8 +25,7 @@ export default function LoginPage({ onLogin }) {
     try {
       const response = await accountApi.login(
         form.username.trim(),
-        form.password,
-        selectedRole
+        form.password
       );
 
       const account = {
@@ -64,37 +55,15 @@ export default function LoginPage({ onLogin }) {
   return (
     <AuthLayout
       title="Đăng nhập"
-      subtitle="Chọn vai trò đăng nhập vào hệ thống quản lý BlueMoon."
+      subtitle="Nhập tên đăng nhập và mật khẩu tài khoản BlueMoon."
     >
       {location.state?.registered && (
         <div className="alert alert-success" role="status">
-          Đăng ký thành công! Hãy đăng nhập bằng vai trò đã chọn.
+          {location.state.registered === "PENDING"
+            ? "Đã gửi yêu cầu. Bạn có thể đăng nhập sau khi Ban quản trị duyệt."
+            : "Đã thiết lập Ban quản trị. Bạn có thể đăng nhập ngay."}
         </div>
       )}
-
-      <div className="actor-tabs" role="tablist" aria-label="Chọn vai trò đăng nhập">
-        {ROLE_OPTIONS.map((roleOption) => (
-          <button
-            key={roleOption.id}
-            type="button"
-            role="tab"
-            aria-selected={selectedRole === roleOption.id}
-            className={`actor-tab ${
-              selectedRole === roleOption.id ? "is-active" : ""
-            }`}
-            onClick={() => {
-              setSelectedRole(roleOption.id);
-              setError("");
-            }}
-          >
-            {roleOption.label}
-          </button>
-        ))}
-      </div>
-
-      <p className="actor-role-hint">
-        <strong>{activeRoleInfo.label}:</strong> {activeRoleInfo.description}
-      </p>
 
       <form className="auth-form" onSubmit={handleSubmit}>
         {error && (
@@ -135,9 +104,7 @@ export default function LoginPage({ onLogin }) {
           className="btn btn-primary auth-submit"
           disabled={loading}
         >
-          {loading
-            ? "Đang kiểm tra..."
-            : `Đăng nhập (${activeRoleInfo.shortLabel})`}
+          {loading ? "Đang kiểm tra…" : "Đăng nhập"}
         </button>
       </form>
 
