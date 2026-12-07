@@ -5,6 +5,7 @@ import com.apartment.backend.account.dto.LoginRequest;
 import com.apartment.backend.account.dto.RegisterRequest;
 import com.apartment.backend.account.entity.Account;
 import com.apartment.backend.account.repository.AccountRepository;
+import com.apartment.backend.account.security.RoleConstants;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -60,8 +61,11 @@ public class AccountService {
         account.setFullName(request.getFullName().trim());
         account.setPhone(request.getPhone());
 
-        // Không nhận role/status từ người đăng ký
-        account.setRole("USER");
+        String role = (request.getRole() == null || request.getRole().isBlank())
+                ? RoleConstants.COLLECTOR
+                : RoleConstants.parseSelectableRole(request.getRole());
+
+        account.setRole(role);
         account.setStatus("ACTIVE");
 
         try {
@@ -103,6 +107,25 @@ public class AccountService {
             );
         }
 
+        String accountRole = RoleConstants.normalize(account.getRole());
+        if (request.getRole() != null && !request.getRole().isBlank()) {
+            String requestedRole = RoleConstants.parseSelectableRole(request.getRole());
+            if (!accountRole.equals(requestedRole)) {
+                String message = RoleConstants.ADMIN.equals(accountRole)
+                        ? "Tài khoản này thuộc Ban quản trị. Vui lòng chọn vai trò Ban quản trị để đăng nhập."
+                        : "Tài khoản này thuộc Người thu tiền. Vui lòng chọn vai trò Người thu tiền để đăng nhập.";
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, message);
+            }
+        }
+
         return account;
+    }
+
+    public Account getById(Long id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Không tìm thấy tài khoản"
+                ));
     }
 }

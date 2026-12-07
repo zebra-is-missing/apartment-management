@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { clearAuthSession, getAuthToken } from '../features/account/utils/authStorage'
 
 export const ErrorType = {
     VALIDATION: 'VALIDATION',
@@ -14,6 +15,15 @@ const axiosClient = axios.create({
         'Content-Type': 'application/json',
     },
     timeout: 10000,
+})
+
+axiosClient.interceptors.request.use((config) => {
+    const token = getAuthToken()
+    if (token) {
+        config.headers = config.headers || {}
+        config.headers.Authorization = `Bearer ${token}`
+    }
+    return config
 })
 
 axiosClient.interceptors.response.use(
@@ -49,6 +59,10 @@ axiosClient.interceptors.response.use(
 
         // 3. Xử lý response lỗi từ Backend (cấu trúc ApiErrorResponse)
         const { status, data } = error.response
+
+        if (status === 401) {
+            clearAuthSession()
+        }
 
         const hasValidationErrors =
             data &&

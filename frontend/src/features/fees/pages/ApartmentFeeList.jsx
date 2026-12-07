@@ -12,7 +12,7 @@ import { getAllFees } from "../services/feeApi";
 
 import ApartmentFeeForm from "../components/ApartmentFeeForm";
 
-function ApartmentFeeList() {
+function ApartmentFeeList({ isAdmin = false }) {
   const [apartmentFees, setApartmentFees] = useState([]);
   const [fees, setFees] = useState([]);
 
@@ -125,15 +125,24 @@ function ApartmentFeeList() {
 
   return (
     <div style={{ padding: "24px", width: "100%", boxSizing: "border-box" }}>
-      <h1>Quản lý khoản thu căn hộ</h1>
+      <h1>{isAdmin ? "Quản lý khoản thu căn hộ" : "Danh sách khoản thu căn hộ"}</h1>
 
-      <div style={{ marginBottom: "20px" }}>
-        <button type="button" onClick={handleAdd}>
-          + Thêm khoản thu
-        </button>
-      </div>
+      {!isAdmin && (
+        <div className="mock-notice" role="status" style={{ marginBottom: "16px" }}>
+          <span className="badge badge-voluntary">Chỉ xem</span>
+          Tài khoản Người thu tiền chỉ được xem danh sách khoản thu, không được tạo, sửa hoặc xóa khoản thu. Để ghi nhận thu tiền, hãy vào mục Thu phí căn hộ.
+        </div>
+      )}
 
-      {showForm && (
+      {isAdmin && (
+        <div style={{ marginBottom: "20px" }}>
+          <button type="button" onClick={handleAdd}>
+            + Thêm khoản thu
+          </button>
+        </div>
+      )}
+
+      {isAdmin && showForm && (
         <div
           style={{
             border: "1px solid #888",
@@ -209,7 +218,7 @@ function ApartmentFeeList() {
                 <th>Số tiền</th>
                 <th>Hạn thanh toán</th>
                 <th>Trạng thái</th>
-                <th>Thao tác</th>
+                {isAdmin && <th>Thao tác</th>}
               </tr>
             </thead>
 
@@ -229,25 +238,27 @@ function ApartmentFeeList() {
                         ? "Thanh toán một phần"
                         : "Chưa thanh toán"}
                   </td>
-                  <td>
-                    <button
-                      type="button"
-                      onClick={() => handleEdit(item)}
-                    >
-                      Sửa
-                    </button>
+                  {isAdmin && (
+                    <td>
+                      <button
+                        type="button"
+                        onClick={() => handleEdit(item)}
+                      >
+                        Sửa
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(item)}
-                      disabled={deletingId === item.apartmentFeeId}
-                      style={{ marginLeft: "8px" }}
-                    >
-                      {deletingId === item.apartmentFeeId
-                        ? "Đang xóa..."
-                        : "Xóa"}
-                    </button>
-                  </td>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(item)}
+                        disabled={deletingId === item.apartmentFeeId}
+                        style={{ marginLeft: "8px" }}
+                      >
+                        {deletingId === item.apartmentFeeId
+                          ? "Đang xóa..."
+                          : "Xóa"}
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
