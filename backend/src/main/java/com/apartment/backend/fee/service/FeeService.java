@@ -1,4 +1,3 @@
-
 package com.apartment.backend.fee.service;
 
 import com.apartment.backend.fee.dto.FeeRequest;
@@ -72,6 +71,7 @@ public class FeeService {
     public FeeResponse updateFee(Long id, FeeRequest request) {
 
         Fee fee = findFeeById(id);
+        rejectCollectionTemplate(fee);
 
         boolean duplicateName = feeRepository
                 .findByFeeNameContainingIgnoreCase(
@@ -111,8 +111,16 @@ public class FeeService {
     // Deactivate fee instead of permanently deleting it
     public void deactivateFee(Long id) {
         Fee fee = findFeeById(id);
+        rejectCollectionTemplate(fee);
         fee.setIsActive(false);
         feeRepository.save(fee);
+    }
+
+    private void rejectCollectionTemplate(Fee fee) {
+        if (fee.getCollectionCode() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This fee is reserved for fee collections");
+        }
     }
 
     // Find fee or throw 404
@@ -126,7 +134,7 @@ public class FeeService {
 
     // Convert Entity to Response DTO
     private FeeResponse convertToResponse(Fee fee) {
-        return new FeeResponse(
+        FeeResponse response = new FeeResponse(
                 fee.getFeeId(),
                 fee.getFeeName(),
                 fee.getFeeCategory(),
@@ -135,5 +143,7 @@ public class FeeService {
                 fee.getIsActive(),
                 fee.getDescription()
         );
+        response.setCollectionCode(fee.getCollectionCode());
+        return response;
     }
 }

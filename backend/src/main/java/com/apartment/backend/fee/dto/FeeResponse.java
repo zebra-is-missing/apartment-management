@@ -1,4 +1,3 @@
-
 package com.apartment.backend.fee.dto;
 
 import java.math.BigDecimal;
@@ -12,6 +11,7 @@ public class FeeResponse {
     private BigDecimal unitPrice;
     private Boolean isActive;
     private String description;
+    private String collectionCode;
 
     public FeeResponse() {
     }
@@ -80,6 +80,14 @@ public class FeeResponse {
 
     public void setIsActive(Boolean isActive) {
         this.isActive = isActive;
+    }
+
+    public String getCollectionCode() {
+        return collectionCode;
+    }
+
+    public void setCollectionCode(String collectionCode) {
+        this.collectionCode = collectionCode;
     }
 
     public String getDescription() {
