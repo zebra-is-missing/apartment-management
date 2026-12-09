@@ -134,6 +134,72 @@
   font-weight: 600;
 }
 
+.fee-picker {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.fee-picker-control {
+  position: relative;
+}
+
+.fee-form .fee-picker-control input {
+  padding-inline-end: 32px;
+}
+
+.fee-picker-control::after {
+  position: absolute;
+  inset-inline-end: 14px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-75%) rotate(45deg);
+  pointer-events: none;
+  content: "";
+}
+
+.fee-picker-popup {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.fee-picker-popup ul {
+  margin: 0;
+  padding: 4px;
+  max-height: 152px;
+  overflow: auto;
+  list-style: none;
+}
+
+.fee-picker-popup ul:empty {
+  padding: 0;
+}
+
+.fee-picker-popup [role="option"] {
+  padding: 9px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.fee-picker-popup [role="option"]:is(:hover, [data-active="true"]) {
+  background: #efedff;
+}
+
+.fee-picker-popup [aria-selected="true"] {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.fee-form .fee-picker-popup p {
+  padding: 9px 14px;
+  color: var(--muted);
+}
+
 .fee-form p {
   margin: 0;
   overflow-wrap: anywhere;

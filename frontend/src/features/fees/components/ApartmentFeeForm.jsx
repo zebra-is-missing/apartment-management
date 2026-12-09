@@ -1,22 +1,26 @@
 import { useState } from 'react';
 import { categories, paymentStatuses, period, money, date, errorText } from '../feeUi';
 import ModalDialog from '../../../components/ui/ModalDialog';
+import SearchableFeeSelect from './SearchableFeeSelect';
 export default function ApartmentFeeForm({
   initialData, defaultApartmentId = '', canEdit, fees = [], apartments = [], onSubmit, onCancel,
 }) {
-  const [query,setQuery]=useState('');
   const [apartmentId,setApartmentId]=useState(() => (
-    apartments.some(a => String(a.apartmentId) === defaultApartmentId) ? defaultApartmentId : ''
+    apartments.some(a => String(a.apartmentId) === String(defaultApartmentId)) ? String(defaultApartmentId) : ''
   ));
-  const [category,setCategory]=useState('VOLUNTARY'); const [feeId,setFeeId]=useState(''); const [fundQuery,setFundQuery]=useState('');
+  const [category,setCategory]=useState('VOLUNTARY'); const [feeId,setFeeId]=useState('');
   const [amount,setAmount]=useState(initialData?.amountDue==null?'':String(initialData.amountDue));
   const [description,setDescription]=useState(''); const [error,setError]=useState(''); const [saving,setSaving]=useState(false);
   const item=initialData; const editing=!!item; const editable=canEdit&&(!editing||item.editableAmount);
-  const visibleApartments=apartments.filter(a=>a.apartmentNumber.toLowerCase().includes(query.trim().toLowerCase())||String(a.apartmentId)===query.trim());
-  const funds=fees.filter(f=>f.feeCode==='DONATION'&&f.status==='OPEN'&&f.feeName.toLowerCase().includes(fundQuery.trim().toLowerCase()));
+  const apartmentOptions = apartments.map(a => ({
+    value: String(a.apartmentId), label: `${a.apartmentNumber} (ID ${a.apartmentId})`,
+  }));
+  const fundOptions = fees.filter(f => f.feeCode === 'DONATION' && f.status === 'OPEN').map(f => ({
+    value: String(f.feeId), label: `${f.feeName} (#${f.feeId})`,
+  }));
   async function submit(e){e.preventDefault();if(!editable)return;setError('');
-    if(!editing&&!apartments.some(a=>String(a.apartmentId)===apartmentId)){setError('Căn hộ chưa được đăng ký');return;}
-    if(!editing&&category==='VOLUNTARY'&&!funds.some(f=>String(f.feeId)===feeId)){setError('Vui lòng chọn quỹ đang mở');return;}
+    if(!editing&&!apartmentOptions.some(option=>option.value===apartmentId)){setError('Vui lòng chọn căn hộ trong danh sách');return;}
+    if(!editing&&category==='VOLUNTARY'&&!fundOptions.some(option=>option.value===feeId)){setError('Vui lòng chọn quỹ đang mở');return;}
     if(amount===''||!Number.isFinite(Number(amount))||Number(amount)<0||(!editing&&Number(amount)===0)){setError('Số tiền không hợp lệ');return;}
     setSaving(true);try{await onSubmit(editing?{amountDue:Number(amount)}:{apartmentId:Number(apartmentId),category,feeId:category==='VOLUNTARY'?Number(feeId):null,amountDue:Number(amount),description});}
     catch(e){setError(errorText(e));}finally{setSaving(false);}
@@ -37,11 +41,17 @@ export default function ApartmentFeeForm({
         <div><dt>Ngày tạo</dt><dd>{date(item.createdAt)}</dd></div>
       </dl>
     ) : <>
-      <label>Căn hộ<input placeholder="Tìm theo số căn hộ hoặc ID" value={query} onChange={e=>{setQuery(e.target.value);setApartmentId('');}}/></label>
-      <label>Chọn căn hộ<select required value={apartmentId} onChange={e=>setApartmentId(e.target.value)}><option value="">{visibleApartments.length?'Chọn căn hộ':'Căn hộ chưa được đăng ký'}</option>{visibleApartments.map(a=><option key={a.apartmentId} value={a.apartmentId}>{a.apartmentNumber} (ID {a.apartmentId})</option>)}</select></label>
-      {!visibleApartments.length&&<p className="fee-error">Căn hộ chưa được đăng ký</p>}
-      <label>Danh mục<select value={category} onChange={e=>{setCategory(e.target.value);setFeeId('');setFundQuery('');}}><option value="VOLUNTARY">Tự nguyện</option><option value="OTHER">Khác</option></select></label>
-      {category==='VOLUNTARY'&&<><label>Tìm tên quỹ<input value={fundQuery} onChange={e=>{setFundQuery(e.target.value);setFeeId('');}} placeholder="Tìm quỹ đang mở"/></label><label>Tên quỹ<select required value={feeId} onChange={e=>setFeeId(e.target.value)}><option value="">{funds.length?'Chọn quỹ':'Không có quỹ đang mở'}</option>{funds.map(f=><option key={f.feeId} value={f.feeId}>{f.feeName} (#{f.feeId})</option>)}</select></label></>}
+      <SearchableFeeSelect
+        label="Căn hộ" options={apartmentOptions} value={apartmentId} onChange={setApartmentId}
+        placeholder="Tìm theo số căn hộ hoặc ID" emptyMessage="Chưa có căn hộ đăng ký." disabled={saving}
+      />
+      <label>Danh mục<select value={category} onChange={e=>{setCategory(e.target.value);setFeeId('');}}><option value="VOLUNTARY">Tự nguyện</option><option value="OTHER">Khác</option></select></label>
+      {category === 'VOLUNTARY' && (
+        <SearchableFeeSelect
+          label="Quỹ" options={fundOptions} value={feeId} onChange={setFeeId}
+          placeholder="Tìm quỹ theo tên hoặc ID" emptyMessage="Không có quỹ đang mở." disabled={saving}
+        />
+      )}
     </>}
     {editing&&item.calculationType==='AREA'&&<p>Căn hộ diện tích {item.area??'—'} m²</p>}
     {editing&&item.calculationType==='VEHICLE'&&<p>Căn hộ có {item.motorbikeCount??'—'} xe máy và {item.carCount??'—'} ô tô</p>}
