@@ -1,166 +1,35 @@
-
-import { useState } from "react";
-
-const emptyFee = {
-  feeName: "",
-  feeCategory: "MANDATORY",
-  calculationType: "FIXED",
-  unitPrice: "",
-  isActive: true,
-  description: "",
-};
-
-function FeeForm({ initialData, onSubmit, onCancel }) {
-  const [formData, setFormData] = useState(
-    initialData
-      ? {
-          feeName: initialData.feeName,
-          feeCategory: initialData.feeCategory ?? "MANDATORY",
-          calculationType: initialData.calculationType ?? "FIXED",
-          unitPrice: initialData.unitPrice,
-          isActive: initialData.isActive,
-          description: initialData.description ?? "",
-        }
-      : { ...emptyFee }
-  );
-
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-
-  const handleChange = (event) => {
-    const { name, value, type, checked } = event.target;
-
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? checked : value,
-    }));
-  };
-
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    setError("");
-
-    if (!formData.feeName.trim()) {
-      setError("Vui lòng nhập tên loại phí.");
-      return;
-    }
-
-    if (
-      formData.unitPrice === "" ||
-      !Number.isFinite(Number(formData.unitPrice)) ||
-      Number(formData.unitPrice) < 0
-    ) {
-      setError("Đơn giá phải là số không âm.");
-      return;
-    }
-
+import { useState } from 'react';
+import { feeNames, errorText, parkingRates, todayMonth } from '../feeUi';
+import ModalDialog from '../../../components/ui/ModalDialog';
+export default function FeeForm({onSubmit,onCancel}) {
+  const [code,setCode]=useState('SERVICE');
+  const [provider,setProvider]=useState('ELECTRICITY');
+  const [price,setPrice]=useState('');
+  const [month,setMonth]=useState(()=>{const p=todayMonth(); return `${p.year}-${p.month}`;});
+  const [name,setName]=useState(''); const [from,setFrom]=useState(''); const [until,setUntil]=useState('');
+  const [description,setDescription]=useState(''); const [error,setError]=useState(''); const [saving,setSaving]=useState(false);
+  const area=code==='SERVICE'||code==='MANAGEMENT'; const donation=code==='DONATION';
+  const invalidPrice=area && price!=='' && (Number(price)<(code==='SERVICE'?2500:7000) || (code==='SERVICE'&&Number(price)>16500));
+  async function submit(e){
+    e.preventDefault(); setError('');
+    if(invalidPrice){setError('Mức thu nằm ngoài khoảng giá quy định');return;}
+    if(donation&&until<from){setError('Ngày kết thúc phải từ ngày mở quỹ trở đi');return;}
     setSaving(true);
-
-    try {
-      await onSubmit({
-        ...formData,
-        feeName: formData.feeName.trim(),
-        unitPrice: Number(formData.unitPrice),
-      });
-    } catch (err) {
-      setError(
-        err.response?.status === 409
-          ? "Tên loại phí đã tồn tại."
-          : "Không thể lưu loại phí. Vui lòng thử lại."
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit}>
-      <h2>{initialData ? "Sửa loại phí" : "Thêm loại phí"}</h2>
-
-      <div>
-        <label htmlFor="feeName">Tên loại phí</label>
-        <input
-          id="feeName"
-          name="feeName"
-          value={formData.feeName}
-          onChange={handleChange}
-          required
-        />
-      </div>
-
-      <div>
-        <label htmlFor="feeCategory">Danh mục</label>
-        <select
-          id="feeCategory"
-          name="feeCategory"
-          value={formData.feeCategory}
-          onChange={handleChange}
-        >
-          <option value="MANDATORY">Bắt buộc</option>
-          <option value="VOLUNTARY">Tự nguyện</option>
-        </select>
-      </div>
-
-      <div>
-        <label htmlFor="calculationType">Cách tính</label>
-        <select
-          id="calculationType"
-          name="calculationType"
-          value={formData.calculationType}
-          onChange={handleChange}
-        >
-          <option value="FIXED">Cố định</option>
-          <option value="PER_UNIT">Theo đơn vị</option>
-        </select>
-      </div>
-
-      <div>
-        <label htmlFor="unitPrice">Đơn giá (VNĐ)</label>
-        <input
-          id="unitPrice"
-          name="unitPrice"
-          type="number"
-          min="0"
-          step="0.01"
-          value={formData.unitPrice}
-          onChange={handleChange}
-          required
-        />
-      </div>
-
-      <div>
-        <label htmlFor="description">Mô tả</label>
-        <textarea
-          id="description"
-          name="description"
-          value={formData.description}
-          onChange={handleChange}
-        />
-      </div>
-
-      <div>
-        <label>
-          <input
-            name="isActive"
-            type="checkbox"
-            checked={formData.isActive}
-            onChange={handleChange}
-          />
-          Đang hoạt động
-        </label>
-      </div>
-
-      {error && <p role="alert" style={{ color: "red" }}>{error}</p>}
-
-      <button type="submit" disabled={saving}>
-        {saving ? "Đang lưu..." : "Lưu"}
-      </button>
-
-      <button type="button" onClick={onCancel} disabled={saving}>
-        Hủy
-      </button>
+    try{await onSubmit({feeCode:code==='UTILITIES'?provider:code,feeName:donation?name.trim():null,unitPrice:area?Number(price):null,feePeriod:donation?null:month,openFrom:donation?from:null,openUntil:donation?until:null,description});}
+    catch(e){setError(errorText(e));}finally{setSaving(false);}
+  }
+  return <ModalDialog title="Tạo loại phí" busy={saving} onDismiss={onCancel}>
+    <form className="fee-form" onSubmit={submit}>
+    <label>Loại phí<select value={code} onChange={e=>{setCode(e.target.value);setPrice('');setError('');}}>
+      {['SERVICE','MANAGEMENT','PARKING','UTILITIES','DONATION'].map(c=><option key={c} value={c}>{c==='UTILITIES'?'Phí điện, nước, internet':feeNames[c]}</option>)}
+    </select></label>
+    {code==='UTILITIES'&&<label>Loại phí nhà cung cấp<select value={provider} onChange={e=>setProvider(e.target.value)}>{['ELECTRICITY','WATER','INTERNET'].map(c=><option key={c} value={c}>{feeNames[c]}</option>)}</select></label>}
+    {area&&<label>Đơn vị phí (VND/m²)<input type="number" step="0.01" required value={price} onChange={e=>setPrice(e.target.value)} placeholder={code==='SERVICE'?'2.500 – 16.500':'Từ 7.000'}/>{invalidPrice&&<span className="fee-error">Mức thu nằm ngoài khoảng giá quy định</span>}</label>}
+    {code==='PARKING'&&<p>{parkingRates.join(' + ')}</p>}
+    {donation?<><label>Tên quỹ<input required maxLength={100} value={name} onChange={e=>setName(e.target.value)} placeholder="Ví dụ: Quỹ ủng hộ đồng bào"/></label><div className="fee-grid"><label>Từ ngày<input type="date" required value={from} onChange={e=>setFrom(e.target.value)}/></label><label>Đến ngày<input type="date" required min={from||undefined} value={until} onChange={e=>setUntil(e.target.value)}/></label></div></>:<label>Kỳ thu (mm/yyyy)<input type="month" required value={month} onChange={e=>setMonth(e.target.value)}/></label>}
+    <label>Mô tả<textarea value={description} onChange={e=>setDescription(e.target.value)} rows={3}/></label>
+    {error&&<p role="alert" className="fee-error">{error}</p>}
+      <div className="fee-actions"><button type="button" className="btn btn-secondary" disabled={saving} onClick={onCancel}>Hủy</button><button className="btn btn-primary" type="submit" disabled={saving||invalidPrice}>{saving?'Đang tạo...':'Tạo'}</button></div>
     </form>
-  );
+  </ModalDialog>;
 }
-
-export default FeeForm;

@@ -103,7 +103,7 @@ export default function ResidentTable({
                                         {onDelete && (
                                             <button
                                                 type="button"
-                                                className="btn btn-secondary btn-sm"
+                                                className="btn btn-danger btn-sm"
                                                 onClick={() => onDelete(resident)}
                                             >
                                                 Xóa

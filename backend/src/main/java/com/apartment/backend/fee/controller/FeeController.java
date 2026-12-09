@@ -1,4 +1,3 @@
-
 package com.apartment.backend.fee.controller;
 
 import com.apartment.backend.fee.dto.FeeRequest;
@@ -68,6 +67,11 @@ public class FeeController {
     ) {
         feeService.deactivateFee(id);
 
+        return ResponseEntity.noContent().build();
+    }
+    @PatchMapping("/{id}/close")
+    public ResponseEntity<Void> closeFee(@PathVariable Long id) {
+        feeService.deactivateFee(id);
         return ResponseEntity.noContent().build();
     }
 }

@@ -292,7 +292,8 @@ class RoleAuthorizationWebTest {
         apt.setApartmentNumber("A101");
         when(apartmentService.create(any())).thenReturn(apt);
         when(feeService.createFee(any())).thenReturn(
-                new FeeResponse(1L, "Phi dich vu", "MANDATORY", "FIXED", new BigDecimal("50000"), true, "")
+                new FeeResponse(1L, "Phi dich vu", "MANDATORY", "FIXED", new BigDecimal("50000"), true, "",
+                        null, null, null, null, "OPEN")
         );
 
         mockMvc.perform(post("/api/apartments")

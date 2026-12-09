@@ -20,7 +20,15 @@ const emptyForm = {
   floor: "",
   area: "",
   apartmentType: "",
+  motorbikeCount: 0,
+  carCount: 0,
 };
+
+const vehicleFields = [
+  { name: "motorbikeCount", label: "Số xe máy đăng ký" },
+  { name: "carCount", label: "Số ô tô đăng ký" },
+];
+const maxVehicleCount = 2147483647;
 
 const formatArea = (value) =>
   `${Number(value || 0).toLocaleString("vi-VN")} m²`;
@@ -110,6 +118,8 @@ export default function ApartmentList({ manage = false }) {
       floor: apartment.floor ?? "",
       area: apartment.area ?? "",
       apartmentType: apartment.apartmentType ?? "",
+      motorbikeCount: apartment.motorbikeCount ?? 0,
+      carCount: apartment.carCount ?? 0,
     });
     setError("");
     setSuccess("");
@@ -124,6 +134,8 @@ export default function ApartmentList({ manage = false }) {
       floor: Number(form.floor),
       area: Number(form.area),
       apartmentType: form.apartmentType.trim(),
+      motorbikeCount: Number(form.motorbikeCount),
+      carCount: Number(form.carCount),
     };
 
     if (
@@ -135,6 +147,16 @@ export default function ApartmentList({ manage = false }) {
       payload.area <= 0
     ) {
       setError("Vui lòng nhập thông tin căn hộ hợp lệ.");
+      return;
+    }
+
+    if (vehicleFields.some(({ name }) => (
+      form[name] === "" ||
+      !Number.isInteger(payload[name]) ||
+      payload[name] < 0 ||
+      payload[name] > maxVehicleCount
+    ))) {
+      setError("Số xe đăng ký phải là số nguyên không âm trong giới hạn cho phép.");
       return;
     }
 
@@ -250,17 +272,10 @@ export default function ApartmentList({ manage = false }) {
         />
       </div>
 
-      {error && (
+      {error && !formOpen && (
         <div className="alert alert-error" role="alert">
           <span>{error}</span>
-          {!formOpen && (
-            <button
-              className="btn btn-secondary btn-sm"
-              onClick={loadApartments}
-            >
-              Thử lại
-            </button>
-          )}
+          <button className="btn btn-secondary btn-sm" onClick={loadApartments}>Thử lại</button>
         </div>
       )}
 
@@ -365,7 +380,7 @@ export default function ApartmentList({ manage = false }) {
                           </button>
 
                           <button
-                            className="btn btn-secondary btn-sm"
+                            className="btn btn-danger btn-sm"
                             onClick={() => handleDelete(apartment)}
                           >
                             Xóa
@@ -486,6 +501,23 @@ export default function ApartmentList({ manage = false }) {
                     }
                   />
                 </label>
+
+                {vehicleFields.map(({ name, label }) => (
+                  <label className="workspace-field" key={name}>
+                    <span>{label}</span>
+                    <input
+                      required
+                      type="number"
+                      min="0"
+                      max={maxVehicleCount}
+                      step="1"
+                      value={form[name]}
+                      onChange={(event) => setForm({ ...form, [name]: event.target.value })}
+                    />
+                  </label>
+                ))}
+
+                {error && <div className="alert alert-error" role="alert">{error}</div>}
 
                 <div
                   style={{

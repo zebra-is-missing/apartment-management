@@ -21,3 +21,6 @@ export const updateApartmentFee = async (id, data) =>
 
 export const deleteApartmentFee = async (id) =>
   axiosClient.delete(`${API_URL}/${id}`);
+
+export const getFeeApartments = async (options) =>
+  axiosClient.get(`${API_URL}/apartments`, options);

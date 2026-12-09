@@ -53,11 +53,7 @@ public class ApartmentService {
         }
 
         Apartment apartment = new Apartment();
-        apartment.setApartmentNumber(number);
-        apartment.setFloor(request.getFloor());
-        apartment.setArea(request.getArea());
-        apartment.setApartmentType(request.getApartmentType());
-
+        applyDetails(apartment, number, request);
         return repository.save(apartment);
     }
 
@@ -78,12 +74,21 @@ public class ApartmentService {
             );
         }
 
+        applyDetails(apartment, number, request);
+        return repository.save(apartment);
+    }
+
+    private void applyDetails(Apartment apartment, String number, ApartmentRequest request) {
         apartment.setApartmentNumber(number);
         apartment.setFloor(request.getFloor());
         apartment.setArea(request.getArea());
         apartment.setApartmentType(request.getApartmentType());
-
-        return repository.save(apartment);
+        if (request.getMotorbikeCount() != null) {
+            apartment.setMotorbikeCount(request.getMotorbikeCount().intValueExact());
+        }
+        if (request.getCarCount() != null) {
+            apartment.setCarCount(request.getCarCount().intValueExact());
+        }
     }
 
     // DELETE: Xóa căn hộ

@@ -81,7 +81,7 @@ export default function ResidenceDeclarations({ residentId, isAdmin }) {
                 <div>
                   <button type="button" className="btn btn-secondary btn-sm" disabled={saving}
                     onClick={() => openForm(record)}>Sửa</button>
-                  <button type="button" className="btn btn-secondary btn-sm" disabled={saving}
+                  <button type="button" className="btn btn-danger btn-sm" disabled={saving}
                     onClick={() => remove(record)}>Xóa</button>
                 </div>
               )}

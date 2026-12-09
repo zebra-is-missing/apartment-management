@@ -1,0 +1,184 @@
+.fee-page .fee-heading {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fee-page .fee-heading h3 {
+  margin: 0;
+}
+
+.fee-page .fee-table :is(th, td) {
+  white-space: normal;
+}
+
+.fee-page .fee-table :is(.fee-actions, .fee-status, .text-right) {
+  white-space: nowrap;
+}
+
+.fee-table small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  max-width: 28ch;
+  overflow-wrap: anywhere;
+}
+
+.fee-page .fee-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 0 24px 18px;
+}
+
+.fee-filters > :is(select, input) {
+  flex: 1 1 150px;
+  max-width: 220px;
+}
+
+.fee-filters > :is(select, input),
+.fee-form :is(select, input, textarea) {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.fee-form :is(select, input, textarea) {
+  width: 100%;
+}
+
+.fee-form textarea {
+  resize: vertical;
+}
+
+.fee-form input[readonly] {
+  background: var(--bg);
+}
+
+.fee-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fee-actions .btn {
+  flex-shrink: 0;
+}
+
+.dashboard-shell .apartment-fee-page .fee-table :is(th, td) {
+  padding-inline: clamp(8px, 1.1vw, 16px);
+}
+
+.fee-row-actions {
+  flex-wrap: wrap;
+}
+
+.fee-row-actions .btn {
+  white-space: nowrap;
+}
+
+.dashboard-shell .apartment-fee-page .fee-table td a.fee-pay-link {
+  color: #fff;
+}
+
+.fee-status {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #eef1f6;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.fee-status.OPEN {
+  background: #e1efff;
+  color: #1d4f91;
+}
+
+.fee-status:is(.PAID, .COMPLETED) {
+  background: #def4e5;
+  color: #14613a;
+}
+
+.fee-status:is(.UNPAID, .SCHEDULED, .PARTIAL) {
+  background: #fff2d5;
+  color: #875800;
+}
+
+.fee-status.OVERDUE {
+  background: #fde6e6;
+  color: #a32323;
+}
+
+.fee-error {
+  color: #a32323;
+}
+
+.fee-form {
+  display: grid;
+  gap: 16px;
+}
+
+.fee-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.fee-form p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.fee-grid,
+.fee-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fee-details {
+  margin: 0;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.fee-details dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.fee-details dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.fee-form .fee-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 560px) {
+  .fee-page .fee-filters {
+    padding-inline: 16px;
+  }
+
+  .fee-filters > :is(select, input) {
+    max-width: none;
+  }
+
+  .fee-grid {
+    grid-template-columns: 1fr;
+  }
+}

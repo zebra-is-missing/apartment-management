@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { apartmentApi } from "../api/apartmentApi";
-import { apartmentResidentsPath } from "../apartmentPaths";
 import { workspaceApi } from "../../payment/api/workspaceApi";
 import { debtSummary, occupancyOn } from "../apartmentOverview";
 import PaymentIcon from "../../payment/components/PaymentIcon";
@@ -43,52 +42,15 @@ function LoadState({ resource, label }) {
   return null;
 }
 
-function ResidentDrawer({ apartment, residents, members, dismiss }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return (
-    <dialog ref={ref} className="apartment-resident-drawer" aria-labelledby="resident-drawer-title"
-      onCancel={(event) => { event.preventDefault(); dismiss(); }}
-      onClick={(event) => {
-        if (event.target === ref.current && event.clientX < ref.current.getBoundingClientRect().left) dismiss();
-      }}>
-      <div className="surface-heading">
-        <h3 id="resident-drawer-title">Cư dân căn hộ {apartment.apartmentNumber}</h3>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={dismiss}>Đóng</button>
-      </div>
-      <LoadState resource={residents} label="cư dân" />
-      {residents.data && (members.length ? (
-        <ul className="apartment-resident-list">
-          {members.map((member) => (
-            <li key={member.linkId}>
-              <Link to={`/residents/${member.residentId}?apartmentId=${encodeURIComponent(apartment.id)}`}>
-                <span><strong>{member.fullName}</strong><small>
-                  {member.isHeadOfHousehold ? "Chủ hộ" : member.relationshipToHead || "Thành viên"}
-                  {member.moveInDate && ` · Vào ở ${formatDate(member.moveInDate)}`}
-                </small></span>
-                <span className={`badge ${occupancyStyle[member.status]}`}>{member.status}</span>
-                <span aria-hidden="true">›</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="state-box">Căn hộ chưa có cư dân được liên kết.</p>)}
-    </dialog>
-  );
-}
-
 function ApartmentContents({ apartment }) {
   const id = apartment.id;
-  const [params, setParams] = useSearchParams();
-  function dismissResidents() {
-    const next = new URLSearchParams(params);
-    next.delete("panel");
-    setParams(next, { replace: true, preventScrollReset: true });
-  }
+  const { hash, search } = useLocation();
+  const membersSection = useRef(null);
+  useEffect(() => {
+    if (hash === "#thanh-vien" || new URLSearchParams(search).get("panel") === "residents") {
+      membersSection.current?.scrollIntoView();
+    }
+  }, [hash, search]);
   const residents = useRemote(getResidents, { id });
   const fees = useRemote(getAssignedFees, { id });
   const members = (residents.data ?? []).flatMap((resident) =>
@@ -121,18 +83,36 @@ function ApartmentContents({ apartment }) {
           <div><dt>Tầng</dt><dd>{apartment.floor ?? "—"}</dd></div>
           <div><dt>Diện tích</dt><dd>{apartment.area == null ? "—" : `${Number(apartment.area).toLocaleString("vi-VN")} m²`}</dd></div>
           <div><dt>Loại căn hộ</dt><dd>{apartment.apartmentType || "—"}</dd></div>
+          <div><dt>Số xe máy đăng ký</dt><dd>{(apartment.motorbikeCount ?? 0).toLocaleString("vi-VN")} xe</dd></div>
+          <div><dt>Số ô tô đăng ký</dt><dd>{(apartment.carCount ?? 0).toLocaleString("vi-VN")} xe</dd></div>
           <div><dt>Đang cư trú</dt><dd>{residents.data && members.length ? `${currentCount} người` : "Chưa có thông tin"}</dd></div>
         </dl>
       </section>
 
-      <section className="surface" id="thanh-vien" aria-labelledby="apartment-members-title">
+      <section ref={membersSection} className="surface" id="thanh-vien" aria-labelledby="apartment-members-title">
         <div className="surface-heading">
           <h3 id="apartment-members-title">Thành viên hộ gia đình</h3>
-          <Link className="btn btn-secondary" aria-haspopup="dialog" replace preventScrollReset to={apartmentResidentsPath(id)}>Xem cư dân</Link>
         </div>
-        {params.get("panel") === "residents" && (
-          <ResidentDrawer apartment={apartment} members={members} residents={residents} dismiss={dismissResidents} />
-        )}
+        <LoadState resource={residents} label="thành viên hộ gia đình" />
+        {residents.data && (members.length ? (
+          <ul className="apartment-resident-list">
+            {members.map((member) => (
+              <li key={member.linkId}>
+                <Link to={`/residents/${member.residentId}?apartmentId=${encodeURIComponent(id)}`}>
+                  <span>
+                    <strong>{member.fullName}</strong>
+                    <small>
+                      {member.isHeadOfHousehold ? "Chủ hộ" : member.relationshipToHead || "Thành viên"}
+                      {member.moveInDate && ` · Vào ở ${formatDate(member.moveInDate)}`}
+                    </small>
+                  </span>
+                  <span className={`badge ${occupancyStyle[member.status]}`}>{member.status}</span>
+                  <span aria-hidden="true">›</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="state-box">Căn hộ chưa có cư dân được liên kết.</p>)}
       </section>
 
       <section className="surface" id="khoan-phi" aria-labelledby="apartment-fees-title">

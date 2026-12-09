@@ -1,54 +1,49 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { apartmentApi } from "../../apartments/api/apartmentApi";
 import { apartmentPath } from "../../apartments/apartmentPaths";
 import useRemote from "../../payment/hooks/useRemote";
-import { formatCurrency, formatDate } from "../../payment/utils/formatters";
+import { feeCollectionPath } from "../../payment/paymentPaths";
 import ApartmentFeeForm from "../components/ApartmentFeeForm";
+import { categories, paymentStatuses, period, money, date, errorText } from "../feeUi";
 import {
   createApartmentFee,
-  deleteApartmentFee,
   getAllApartmentFees,
+  getFeeApartments,
   getFeesByApartmentId,
   updateApartmentFee,
 } from "../services/apartmentFeeApi";
 import { getAllFees } from "../services/feeApi";
+import "../fees.css";
 
-const loadApartments = async (_, signalOptions) => {
-  const result = await apartmentApi.getAll(signalOptions);
-  return Array.isArray(result) ? result : result?.content ?? [];
-};
-
-async function loadFees({ apartmentId }, options) {
-  const [items, fees] = await Promise.all([
-    apartmentId ? getFeesByApartmentId(apartmentId, options) : getAllApartmentFees(options),
-    getAllFees(options),
-  ]);
-  return { items, fees };
-}
-
-const statuses = {
-  UNPAID: "Chưa thanh toán",
-  PARTIAL: "Thanh toán một phần",
-  PAID: "Đã thanh toán",
-};
+const loadApartments = (_, options) => getFeeApartments(options);
+const loadCharges = ({ apartmentId }, options) => (
+  apartmentId ? getFeesByApartmentId(apartmentId, options) : getAllApartmentFees(options)
+);
 
 export default function ApartmentFeeList({ isAdmin = false }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const apartmentFilter = searchParams.get("apartmentId") || "";
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [status, setStatus] = useState("");
+  const [feeName, setFeeName] = useState("");
+  const [month, setMonth] = useState("");
   const [form, setForm] = useState(null);
-  const [deletingId, setDeletingId] = useState(null);
+  const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
 
-  const apartmentResource = useRemote(loadApartments);
-  const feeResource = useRemote(loadFees, { apartmentId: apartmentFilter });
-  const apartments = apartmentResource.data ?? [];
-  const items = feeResource.data?.items ?? [];
-  const fees = feeResource.data?.fees ?? [];
-  const apartmentNames = new Map(apartments.map((item) => [String(item.id), item.apartmentNumber]));
-  const feeNames = new Map(fees.map((fee) => [String(fee.feeId), fee.feeName]));
-  const filteredItems = items.filter((item) => statusFilter === "ALL" || item.paymentStatus === statusFilter);
+  const { data: apartments = [], error: apartmentError, reload: reloadApartments } = useRemote(loadApartments);
+  const { data: charges = [], loading, error: chargeError, reload } = useRemote(loadCharges, { apartmentId: apartmentFilter });
+  const openForm = form?.scope === apartmentFilter ? form : null;
+  const feeNames = [...new Set(charges.map((charge) => charge.feeName))].sort();
+  const visible = charges.filter((charge) => (
+    (!status || charge.paymentStatus === status) &&
+    (!feeName || charge.feeName === feeName) &&
+    (!month || charge.feePeriod === month)
+  ));
+
+  useEffect(() => {
+    const timer = setInterval(reload, 60000);
+    return () => clearInterval(timer);
+  }, [reload]);
 
   function switchApartment(value) {
     setForm(null);
@@ -62,125 +57,129 @@ export default function ApartmentFeeList({ isAdmin = false }) {
     });
   }
 
-  async function handleSave(data) {
-    if (form.item) await updateApartmentFee(form.item.apartmentFeeId, data);
-    else await createApartmentFee(data);
-    setForm(null);
-    feeResource.reload();
-  }
-
-  async function handleDelete(item) {
-    if (!window.confirm(`Bạn có chắc muốn xóa khoản thu #${item.apartmentFeeId}?`)) return;
-    setDeletingId(item.apartmentFeeId);
+  async function add() {
+    setOpening(true);
     setError("");
     try {
-      await deleteApartmentFee(item.apartmentFeeId);
-      feeResource.reload();
+      const [fees, eligibleApartments] = await Promise.all([getAllFees(), getFeeApartments()]);
+      setForm({ scope: apartmentFilter, fees, apartments: eligibleApartments });
     } catch (err) {
-      setError(err.message || "Không thể xóa khoản thu.");
+      setError(errorText(err));
     } finally {
-      setDeletingId(null);
+      setOpening(false);
     }
   }
 
+  async function save(data) {
+    if (openForm.item) await updateApartmentFee(openForm.item.apartmentFeeId, data);
+    else await createApartmentFee(data);
+    setForm(null);
+    reload();
+  }
+
   return (
-    <div className="page-container">
-      <header className="page-header">
-        <h2>Khoản thu căn hộ</h2>
+    <section className="surface fee-page apartment-fee-page">
+      <header className="surface-heading fee-heading">
+        <h3>Khoản thu căn hộ</h3>
         {isAdmin && (
-          <button className="btn btn-primary" type="button" disabled={feeResource.loading || !!feeResource.error}
-            onClick={() => setForm({ scope: apartmentFilter })}>+ Thêm khoản thu</button>
+          <button type="button" className="btn btn-primary" aria-haspopup="dialog" disabled={opening} onClick={add}>
+            + Thêm khoản thu
+          </button>
         )}
       </header>
-
-      {isAdmin && form?.scope === apartmentFilter && (
-        <section className="surface padded">
-          <ApartmentFeeForm
-            key={form.item?.apartmentFeeId ?? "new"}
-            initialData={form.item}
-            defaultApartmentId={apartmentFilter}
-            apartments={apartments}
-            fees={fees}
-            onSubmit={handleSave}
-            onCancel={() => setForm(null)}
-          />
-        </section>
+      {openForm && (
+        <ApartmentFeeForm
+          key={openForm.item?.apartmentFeeId ?? "new"}
+          initialData={openForm.item}
+          defaultApartmentId={apartmentFilter}
+          canEdit={isAdmin}
+          apartments={openForm.apartments}
+          fees={openForm.fees}
+          onSubmit={save}
+          onCancel={() => setForm(null)}
+        />
       )}
-
-      <section className="surface">
-        <div className="inline-filters">
-          <select aria-label="Lọc khoản thu theo căn hộ" value={apartmentFilter}
-            onChange={(event) => switchApartment(event.target.value)}>
-            <option value="">Tất cả căn hộ</option>
-            {apartmentFilter && !apartmentNames.has(apartmentFilter) && (
-              <option value={apartmentFilter}>Căn hộ #{apartmentFilter}</option>
-            )}
-            {apartments.map((item) => <option key={item.id} value={item.id}>Căn hộ {item.apartmentNumber}</option>)}
-          </select>
-          <select aria-label="Trạng thái khoản thu" value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}>
-            <option value="ALL">Tất cả trạng thái</option>
-            {Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select>
-        </div>
-
-        {apartmentResource.error && (
-          <div className="state-box" role="alert">
-            Không thể tải danh sách căn hộ.{" "}
-            <button type="button" className="btn btn-secondary btn-sm" onClick={apartmentResource.reload}>Thử lại</button>
-          </div>
-        )}
-        {error && <p className="state-box" role="alert">{error}</p>}
-        {feeResource.loading ? (
-          <p className="state-box" role="status">Đang tải khoản thu…</p>
-        ) : feeResource.error ? (
-          <div className="state-box" role="alert">
-            {feeResource.error}{" "}
-            <button type="button" className="btn btn-secondary btn-sm" onClick={feeResource.reload}>Thử lại</button>
-          </div>
-        ) : filteredItems.length === 0 ? (
-          <p className="state-box">Không có khoản thu phù hợp.</p>
-        ) : (
+      <div className="fee-filters">
+        <select aria-label="Lọc khoản thu theo căn hộ" value={apartmentFilter}
+          onChange={(event) => switchApartment(event.target.value)}>
+          <option value="">Tất cả căn hộ</option>
+          {apartmentFilter && !apartments.some((apartment) => String(apartment.apartmentId) === apartmentFilter) && (
+            <option value={apartmentFilter}>Căn hộ #{apartmentFilter}</option>
+          )}
+          {apartments.map((apartment) => (
+            <option key={apartment.apartmentId} value={apartment.apartmentId}>{apartment.apartmentNumber}</option>
+          ))}
+        </select>
+        <select aria-label="Lọc tình trạng" value={status} onChange={(event) => setStatus(event.target.value)}>
+          <option value="">Tất cả tình trạng</option>
+          {Object.entries(paymentStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+        <select aria-label="Lọc loại phí" value={feeName} onChange={(event) => setFeeName(event.target.value)}>
+          <option value="">Tất cả loại phí</option>
+          {feeName && !feeNames.includes(feeName) && <option value={feeName}>{feeName}</option>}
+          {feeNames.map((name) => <option key={name} value={name}>{name}</option>)}
+        </select>
+        <input aria-label="Lọc kỳ thu" type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
+        <button type="button" className="btn btn-secondary" onClick={() => {
+          switchApartment("");
+          setStatus("");
+          setFeeName("");
+          setMonth("");
+        }}>Xóa bộ lọc</button>
+      </div>
+      {apartmentError && (
+        <p className="state-box fee-error" role="alert">
+          Không thể tải danh sách căn hộ. <button type="button" className="btn btn-secondary btn-sm" onClick={reloadApartments}>Thử lại</button>
+        </p>
+      )}
+      {error && <p className="state-box fee-error" role="alert">{error}</p>}
+      {chargeError && (
+        <p className="state-box fee-error" role="alert">{chargeError} <button type="button" className="btn btn-secondary btn-sm" onClick={reload}>Thử lại</button></p>
+      )}
+      {loading && <p className="state-box" role="status">Đang tải khoản thu…</p>}
+      {!loading && !chargeError && (
+        visible.length === 0 ? <p className="state-box">Không có khoản thu phù hợp.</p> : (
           <div className="table-responsive">
-            <table className="data-table">
+            <table className="data-table fee-table">
               <thead>
                 <tr>
-                  <th>Căn hộ</th><th>Loại phí</th><th>Kỳ thu</th><th className="text-right">Số tiền</th>
-                  <th>Hạn thanh toán</th><th>Trạng thái</th>{isAdmin && <th>Thao tác</th>}
+                  <th>ID</th><th>Căn hộ</th><th>Danh mục</th><th>Loại phí</th><th>Kỳ thu</th>
+                  <th className="text-right">Số tiền</th><th>Hạn thanh toán</th><th>Tình trạng</th><th>Thao tác</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredItems.map((item) => (
-                  <tr key={item.apartmentFeeId}>
+                {visible.map((charge) => (
+                  <tr key={charge.apartmentFeeId}>
+                    <td>{charge.apartmentFeeId}</td>
+                    <td><Link className="apartment-record-link" to={apartmentPath(charge.apartmentId)}>{charge.apartmentNumber}</Link></td>
+                    <td>{categories[charge.feeCategory] ?? charge.feeCategory ?? "—"}</td>
+                    <td>{charge.feeName}</td>
+                    <td>{period(charge.feePeriod)}</td>
+                    <td className="text-right">{money(charge.amountDue)}</td>
+                    <td>{date(charge.dueDate)}</td>
                     <td>
-                      <Link className="apartment-record-link" to={apartmentPath(item.apartmentId)}>
-                        Căn hộ {apartmentNames.get(String(item.apartmentId)) ?? `#${item.apartmentId}`}
-                      </Link>
+                      <span className={`fee-status ${charge.paymentStatus}`}>
+                        {paymentStatuses[charge.paymentStatus] ?? charge.paymentStatus}
+                      </span>
                     </td>
-                    <td>{feeNames.get(String(item.feeId)) ?? `Loại phí #${item.feeId}`}</td>
-                    <td>{item.feePeriod}</td>
-                    <td className="text-right">{formatCurrency(item.amountDue)}</td>
-                    <td>{formatDate(item.dueDate)}</td>
-                    <td>{statuses[item.paymentStatus] ?? "—"}</td>
-                    {isAdmin && (
-                      <td>
-                        <div className="apartment-section-actions">
-                          <button type="button" className="btn btn-secondary btn-sm"
-                            onClick={() => setForm({ item, scope: apartmentFilter })}>Sửa</button>
-                          <button type="button" className="btn btn-secondary btn-sm"
-                            onClick={() => handleDelete(item)} disabled={deletingId === item.apartmentFeeId}>
-                            {deletingId === item.apartmentFeeId ? "Đang xóa…" : "Xóa"}
-                          </button>
-                        </div>
-                      </td>
-                    )}
+                    <td>
+                      <div className="fee-actions fee-row-actions">
+                        <button type="button" className="btn btn-secondary btn-sm" aria-haspopup="dialog" disabled={opening}
+                          onClick={() => setForm({ item: charge, scope: apartmentFilter })}>
+                          Chi tiết
+                        </button>
+                        {charge.paymentStatus !== "PAID" && (
+                          <Link className="btn btn-primary btn-sm fee-pay-link" to={feeCollectionPath(charge)}>Thanh toán</Link>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
-      </section>
-    </div>
+        )
+      )}
+    </section>
   );
 }

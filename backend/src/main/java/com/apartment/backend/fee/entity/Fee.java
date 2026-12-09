@@ -87,4 +87,25 @@ public class Fee {
     public void setDescription(String description) {
         this.description = description;
     }
+
+    @Column(name = "fee_code", length = 30)
+    private String feeCode;
+
+    @Column(name = "fee_period", length = 20)
+    private String feePeriod;
+
+    @Column(name = "open_from")
+    private java.time.LocalDate openFrom;
+
+    @Column(name = "open_until")
+    private java.time.LocalDate openUntil;
+
+    public String getFeeCode() { return feeCode; }
+    public void setFeeCode(String value) { this.feeCode = value; }
+    public String getFeePeriod() { return feePeriod; }
+    public void setFeePeriod(String value) { this.feePeriod = value; }
+    public java.time.LocalDate getOpenFrom() { return openFrom; }
+    public void setOpenFrom(java.time.LocalDate value) { this.openFrom = value; }
+    public java.time.LocalDate getOpenUntil() { return openUntil; }
+    public void setOpenUntil(java.time.LocalDate value) { this.openUntil = value; }
 }

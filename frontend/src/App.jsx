@@ -56,26 +56,25 @@ function FeesPage({ isAdmin }) {
   }
 
   return (
-    <div style={{ padding: "20px" }}>
-      <nav className="apartment-section-actions" aria-label="Loại phí và khoản thu" style={{ marginBottom: 24 }}>
+    <div className="page-container">
+      <header className="page-header"><h2>Loại phí và khoản thu</h2></header>
+      <nav className="payment-tabs" aria-label="Loại phí và khoản thu">
         <button
           type="button"
           aria-pressed={page === "fees"}
-          className={`btn ${page === "fees" ? "btn-primary" : "btn-secondary"}`}
+          className={page === "fees" ? "active" : undefined}
           onClick={() => setPage("fees")}
         >
-          {isAdmin ? "Quản lý loại phí" : "Danh sách loại phí"}
+          Loại phí
         </button>
 
         <button
           type="button"
-          className={`btn ${
-            page === "apartmentFees" ? "btn-primary" : "btn-secondary"
-          }`}
+          className={page === "apartmentFees" ? "active" : undefined}
           aria-pressed={page === "apartmentFees"}
           onClick={() => setPage("apartmentFees")}
         >
-          {isAdmin ? "Quản lý khoản thu" : "Danh sách khoản thu"}
+          Khoản thu
         </button>
       </nav>
 

@@ -26,6 +26,10 @@
 # OS
 .DS_Store
 Thumbs.db
-.DS_Store
+
+# Python
 __pycache__/
 *.pyc
+
+# Database backups
+*-backup.sql
