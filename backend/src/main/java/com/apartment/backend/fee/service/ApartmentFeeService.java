@@ -1,4 +1,3 @@
-
 package com.apartment.backend.fee.service;
 
 import com.apartment.backend.fee.dto.ApartmentFeeRequest;
@@ -76,6 +75,9 @@ public class ApartmentFeeService {
             ApartmentFeeRequest request
     ) {
         Fee fee = findFeeById(request.getFeeId());
+        if (fee.getCollectionCode() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Use the fee collection API");
+        }
 
         if (Boolean.FALSE.equals(fee.getIsActive())) {
             throw new ResponseStatusException(
@@ -117,9 +119,12 @@ public class ApartmentFeeService {
             ApartmentFeeRequest request
     ) {
         ApartmentFee apartmentFee = findApartmentFeeById(id);
+        rejectManagedCollection(apartmentFee);
 
         // Ensure the referenced fee exists
-        findFeeById(request.getFeeId());
+        if (findFeeById(request.getFeeId()).getCollectionCode() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Use the fee collection API");
+        }
 
         checkDuplicate(
                 request.getApartmentId(),
@@ -149,7 +154,15 @@ public class ApartmentFeeService {
     // Delete an apartment fee
     public void deleteApartmentFee(Long id) {
         ApartmentFee apartmentFee = findApartmentFeeById(id);
+        rejectManagedCollection(apartmentFee);
         apartmentFeeRepository.delete(apartmentFee);
+    }
+
+    private void rejectManagedCollection(ApartmentFee item) {
+        if (item.getCollectionType() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Use the fee collection API for this record");
+        }
     }
 
     // Find apartment fee by ID
