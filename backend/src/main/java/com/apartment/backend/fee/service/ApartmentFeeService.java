@@ -1,230 +1,66 @@
-
 package com.apartment.backend.fee.service;
-
-import com.apartment.backend.fee.dto.ApartmentFeeRequest;
-import com.apartment.backend.fee.dto.ApartmentFeeResponse;
-import com.apartment.backend.fee.entity.ApartmentFee;
-import com.apartment.backend.fee.entity.Fee;
-import com.apartment.backend.fee.repository.ApartmentFeeRepository;
-import com.apartment.backend.fee.repository.FeeRepository;
-
-import org.springframework.http.HttpStatus;
+import com.apartment.backend.fee.dto.*;
+import com.apartment.backend.fee.entity.*;
+import com.apartment.backend.fee.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-
-import java.util.List;
-import java.util.Set;
-
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import static com.apartment.backend.fee.service.FeeRules.*;
 @Service
 @Transactional
 public class ApartmentFeeService {
-
-    private final ApartmentFeeRepository apartmentFeeRepository;
-    private final FeeRepository feeRepository;
-
-    private static final Set<String> VALID_STATUSES =
-            Set.of("UNPAID", "PARTIAL", "PAID");
-
-    public ApartmentFeeService(
-            ApartmentFeeRepository apartmentFeeRepository,
-            FeeRepository feeRepository
-    ) {
-        this.apartmentFeeRepository = apartmentFeeRepository;
-        this.feeRepository = feeRepository;
+    private final ApartmentFeeRepository charges;
+    private final FeeRepository fees;
+    private final FeeApartmentRepository apartments;
+    public ApartmentFeeService(ApartmentFeeRepository charges,FeeRepository fees,FeeApartmentRepository apartments) { this.charges=charges;this.fees=fees;this.apartments=apartments; }
+    @Transactional(readOnly=true) public List<FeeApartment> getApartments() { return apartments.findAll(); }
+    @Transactional(readOnly=true) public List<ApartmentFeeResponse> getAllApartmentFees() { return responses(charges.findAll()); }
+    @Transactional(readOnly=true) public ApartmentFeeResponse getApartmentFeeById(Long id) { return responses(List.of(find(id))).get(0); }
+    @Transactional(readOnly=true) public List<ApartmentFeeResponse> getFeesByApartmentId(Long id) { return responses(charges.findByApartmentId(id)); }
+    @Transactional(readOnly=true) public List<ApartmentFeeResponse> getFeesByPaymentStatus(String state) {
+        if(!Set.of("UNPAID","PAID","OVERDUE").contains(state)) throw bad("Trạng thái không hợp lệ");
+        return getAllApartmentFees().stream().filter(c->state.equals(c.paymentStatus())).toList();
     }
-
-    // Get all apartment fees
-    @Transactional(readOnly = true)
-    public List<ApartmentFeeResponse> getAllApartmentFees() {
-        return apartmentFeeRepository.findAll()
-                .stream()
-                .map(this::convertToResponse)
-                .toList();
+    public ApartmentFeeResponse createApartmentFee(ApartmentFeeRequest r) {
+        if(r.apartmentId()==null) throw bad("Căn hộ chưa được đăng ký");
+        FeeApartment a=apartments.findAll().stream().filter(x->x.apartmentId().equals(r.apartmentId())).findFirst().orElseThrow(()->bad("Căn hộ chưa được đăng ký"));
+        BigDecimal amount=money(r.amountDue(),true); Fee fee;
+        if("VOLUNTARY".equals(r.category())) {
+            if(r.feeId()==null) throw bad("Vui lòng chọn quỹ");
+            fee=fees.findForUpdate(r.feeId()).orElseThrow(()->missing("Không tìm thấy quỹ"));
+            if(!"DONATION".equals(fee.getFeeCode()) || !"OPEN".equals(status(fee,List.of()))) throw conflict("Quỹ không mở thu");
+        } else if("OTHER".equals(r.category())) {
+            fee=new Fee(); fee.setFeeCode("OTHER"); fee.setFeeName("Khác"); fee.setFeeCategory("OTHER"); fee.setCalculationType("FIXED");fee.setUnitPrice(BigDecimal.ZERO);fee.setIsActive(true);fee=fees.save(fee);
+        } else throw bad("Khoản bắt buộc được tạo tự động từ loại phí");
+        YearMonth period=YearMonth.from(today()); ApartmentFee c=new ApartmentFee();
+        c.setApartmentId(a.apartmentId());c.setFeeId(fee.getFeeId());c.setFeePeriod(period.toString());
+        c.setAmountDue(amount);c.setDescription(r.description());c.setCreatedAt(LocalDateTime.now(ZONE));
+        c.setDueDate(period.plusMonths(1).atEndOfMonth());c.setPaymentStatus("UNPAID");
+        return response(charges.save(c),fee,a);
     }
-
-    // Get apartment fee by ID
-    @Transactional(readOnly = true)
-    public ApartmentFeeResponse getApartmentFeeById(Long id) {
-        return convertToResponse(findApartmentFeeById(id));
+    public ApartmentFeeResponse updateApartmentFee(Long id,ApartmentFeeRequest r) {
+        ApartmentFee c=find(id); Fee fee=fees.findById(c.getFeeId()).orElseThrow(()->missing("Không tìm thấy loại phí"));
+        if(!provider(fee.getFeeCode()) || "PAID".equals(c.getPaymentStatus()) || "PARTIAL".equals(c.getPaymentStatus())) throw conflict("Không thể sửa số tiền khoản thu này");
+        c.setAmountDue(money(r.amountDue(),false));
+        return responses(List.of(charges.save(c))).get(0);
     }
-
-    // Get fees belonging to an apartment
-    @Transactional(readOnly = true)
-    public List<ApartmentFeeResponse> getFeesByApartmentId(Long apartmentId) {
-        return apartmentFeeRepository.findByApartmentId(apartmentId)
-                .stream()
-                .map(this::convertToResponse)
-                .toList();
+    public void deleteApartmentFee(Long id) { find(id); throw conflict("Không xóa khoản thu đã phát sinh"); }
+    private ApartmentFee find(Long id) { return charges.findById(id).orElseThrow(()->missing("Không tìm thấy khoản thu")); }
+    private List<ApartmentFeeResponse> responses(List<ApartmentFee> rows) {
+        var fm=fees.findAll().stream().collect(Collectors.toMap(Fee::getFeeId,Function.identity()));
+        var am=apartments.findAll().stream().collect(Collectors.toMap(FeeApartment::apartmentId,Function.identity()));
+        return rows.stream().map(c->response(c,fm.get(c.getFeeId()),am.get(c.getApartmentId())))
+            .sorted(Comparator.comparingInt((ApartmentFeeResponse c)->switch(c.paymentStatus()){case "OVERDUE"->0;case "UNPAID"->1;default->2;})
+                .thenComparing(ApartmentFeeResponse::feePeriod,Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(ApartmentFeeResponse::apartmentNumber,String.CASE_INSENSITIVE_ORDER).thenComparing(ApartmentFeeResponse::apartmentFeeId)).toList();
     }
-
-    // Get fees by payment status
-    @Transactional(readOnly = true)
-    public List<ApartmentFeeResponse> getFeesByPaymentStatus(
-            String paymentStatus
-    ) {
-        String status = normalizeStatus(paymentStatus);
-
-        return apartmentFeeRepository.findByPaymentStatus(status)
-                .stream()
-                .map(this::convertToResponse)
-                .toList();
-    }
-
-    // Create a new apartment fee
-    public ApartmentFeeResponse createApartmentFee(
-            ApartmentFeeRequest request
-    ) {
-        Fee fee = findFeeById(request.getFeeId());
-
-        if (Boolean.FALSE.equals(fee.getIsActive())) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Cannot create an apartment fee for an inactive fee"
-            );
-        }
-
-        checkDuplicate(
-                request.getApartmentId(),
-                request.getFeeId(),
-                request.getFeePeriod(),
-                null
-        );
-
-        ApartmentFee apartmentFee = new ApartmentFee();
-
-        apartmentFee.setApartmentId(request.getApartmentId());
-        apartmentFee.setFeeId(request.getFeeId());
-        apartmentFee.setFeePeriod(request.getFeePeriod().trim());
-        apartmentFee.setAmountDue(request.getAmountDue());
-        apartmentFee.setDueDate(request.getDueDate());
-
-        String status = request.getPaymentStatus() == null
-                ? "UNPAID"
-                : normalizeStatus(request.getPaymentStatus());
-
-        apartmentFee.setPaymentStatus(status);
-
-        ApartmentFee saved =
-                apartmentFeeRepository.save(apartmentFee);
-
-        return convertToResponse(saved);
-    }
-
-    // Update an existing apartment fee
-    public ApartmentFeeResponse updateApartmentFee(
-            Long id,
-            ApartmentFeeRequest request
-    ) {
-        ApartmentFee apartmentFee = findApartmentFeeById(id);
-
-        // Ensure the referenced fee exists
-        findFeeById(request.getFeeId());
-
-        checkDuplicate(
-                request.getApartmentId(),
-                request.getFeeId(),
-                request.getFeePeriod(),
-                id
-        );
-
-        apartmentFee.setApartmentId(request.getApartmentId());
-        apartmentFee.setFeeId(request.getFeeId());
-        apartmentFee.setFeePeriod(request.getFeePeriod().trim());
-        apartmentFee.setAmountDue(request.getAmountDue());
-        apartmentFee.setDueDate(request.getDueDate());
-
-        if (request.getPaymentStatus() != null) {
-            apartmentFee.setPaymentStatus(
-                    normalizeStatus(request.getPaymentStatus())
-            );
-        }
-
-        ApartmentFee updated =
-                apartmentFeeRepository.save(apartmentFee);
-
-        return convertToResponse(updated);
-    }
-
-    // Delete an apartment fee
-    public void deleteApartmentFee(Long id) {
-        ApartmentFee apartmentFee = findApartmentFeeById(id);
-        apartmentFeeRepository.delete(apartmentFee);
-    }
-
-    // Find apartment fee by ID
-    private ApartmentFee findApartmentFeeById(Long id) {
-        return apartmentFeeRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Apartment fee not found with ID: " + id
-                ));
-    }
-
-    // Find fee by ID
-    private Fee findFeeById(Long id) {
-        return feeRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Fee not found with ID: " + id
-                ));
-    }
-
-    // Validate payment status
-    private String normalizeStatus(String status) {
-        String normalized = status.trim().toUpperCase();
-
-        if (!VALID_STATUSES.contains(normalized)) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Invalid payment status. Allowed values: "
-                            + VALID_STATUSES
-            );
-        }
-
-        return normalized;
-    }
-
-    // Prevent duplicate fee for the same apartment and period
-    private void checkDuplicate(
-            Long apartmentId,
-            Long feeId,
-            String feePeriod,
-            Long excludedId
-    ) {
-        boolean duplicate = apartmentFeeRepository
-                .findByApartmentId(apartmentId)
-                .stream()
-                .anyMatch(existing ->
-                        existing.getFeeId().equals(feeId)
-                        && existing.getFeePeriod().equalsIgnoreCase(
-                                feePeriod.trim()
-                        )
-                        && (excludedId == null
-                                || !existing.getApartmentFeeId()
-                                        .equals(excludedId))
-                );
-
-        if (duplicate) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "This apartment already has this fee for the selected period"
-            );
-        }
-    }
-
-    // Convert Entity to Response DTO
-    private ApartmentFeeResponse convertToResponse(
-            ApartmentFee apartmentFee
-    ) {
-        return new ApartmentFeeResponse(
-                apartmentFee.getApartmentFeeId(),
-                apartmentFee.getApartmentId(),
-                apartmentFee.getFeeId(),
-                apartmentFee.getFeePeriod(),
-                apartmentFee.getAmountDue(),
-                apartmentFee.getDueDate(),
-                apartmentFee.getPaymentStatus()
-        );
+    private ApartmentFeeResponse response(ApartmentFee c,Fee f,FeeApartment a) {
+        return new ApartmentFeeResponse(c.getApartmentFeeId(),c.getApartmentId(),c.getFeeId(),c.getFeePeriod(),c.getAmountDue(),c.getDueDate(),paymentStatus(c),
+            a==null?"#"+c.getApartmentId():a.apartmentNumber(),f.getFeeName(),f.getFeeCode(),f.getFeeCategory(),f.getCalculationType(),c.getDescription(),c.getCreatedAt(),
+            c.getAreaSnapshot(),c.getMotorbikeSnapshot(),c.getCarSnapshot(),provider(f.getFeeCode())&&!Set.of("PAID","PARTIAL").contains(c.getPaymentStatus()));
     }
 }

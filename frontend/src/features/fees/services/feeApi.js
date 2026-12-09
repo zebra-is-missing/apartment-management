@@ -1,4 +1,3 @@
-
 import axios from "axios";
 
 const API_URL = "/api/fees";
@@ -26,3 +25,5 @@ export const updateFee = async (id, feeData) => {
 export const deleteFee = async (id) => {
   await axios.delete(`${API_URL}/${id}`);
 };
+
+export const closeFee = async id => { await axios.patch(`${API_URL}/${id}/close`); };

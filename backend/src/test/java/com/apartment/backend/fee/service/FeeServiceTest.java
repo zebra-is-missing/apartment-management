@@ -1,4 +1,3 @@
-
 package com.apartment.backend.fee.service;
 
 import com.apartment.backend.fee.entity.Fee;
@@ -22,7 +21,7 @@ class FeeServiceTest {
     @BeforeEach
     void setUp() {
         feeRepository = mock(FeeRepository.class);
-        feeService = new FeeService(feeRepository);
+        feeService = new FeeService(feeRepository, mock(com.apartment.backend.fee.repository.ApartmentFeeRepository.class), mock(com.apartment.backend.fee.repository.FeeApartmentRepository.class));
     }
 
     @Test
@@ -47,7 +46,7 @@ class FeeServiceTest {
         Fee fee = new Fee();
         fee.setIsActive(true);
 
-        when(feeRepository.findById(1L))
+        when(feeRepository.findForUpdate(1L))
                 .thenReturn(Optional.of(fee));
 
         feeService.deactivateFee(1L);
@@ -58,7 +57,7 @@ class FeeServiceTest {
 
     @Test
     void deactivateFee_whenNotFound_shouldReturn404() {
-        when(feeRepository.findById(999L))
+        when(feeRepository.findForUpdate(999L))
                 .thenReturn(Optional.empty());
 
         ResponseStatusException exception =

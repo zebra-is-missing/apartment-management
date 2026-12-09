@@ -1,0 +1,63 @@
+package com.apartment.backend.fee.service;
+
+import com.apartment.backend.fee.dto.*;
+import com.apartment.backend.fee.entity.*;
+import com.apartment.backend.fee.repository.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.web.server.ResponseStatusException;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class FeeCampaignTest {
+    FeeRepository fees;
+    ApartmentFeeRepository charges;
+    FeeApartmentRepository apartments;
+    FeeService service;
+    ApartmentFeeService chargeService;
+    @BeforeEach void init() {
+        fees=mock(FeeRepository.class); charges=mock(ApartmentFeeRepository.class); apartments=mock(FeeApartmentRepository.class);
+        service=new FeeService(fees,charges,apartments);
+        chargeService=new ApartmentFeeService(charges,fees,apartments);
+        when(fees.saveAndFlush(any(Fee.class))).thenAnswer(i->{Fee f=i.getArgument(0);f.setFeeId(10L);return f;});
+        when(fees.save(any(Fee.class))).thenAnswer(i->{Fee f=i.getArgument(0);f.setFeeId(10L);return f;});
+        when(apartments.findAll()).thenReturn(List.of(new FeeApartment(1L,"A101",new BigDecimal("80.00"),2,1),new FeeApartment(2L,"B201",new BigDecimal("65.50"),0,0)));
+    }
+    FeeRequest monthly(String code,String price){return new FeeRequest(code,null,price==null?null:new BigDecimal(price),"2026-12",null,null,"Test");}
+    @SuppressWarnings({"rawtypes","unchecked"}) List<ApartmentFee> generated(){
+        ArgumentCaptor<Iterable<ApartmentFee>> cap=(ArgumentCaptor)ArgumentCaptor.forClass(Iterable.class);
+        verify(charges).saveAll(cap.capture()); List<ApartmentFee> result=new ArrayList<>();cap.getValue().forEach(result::add);return result;
+    }
+    @Test void serviceFeeCreatesForAllApartments(){
+        assertEquals("OPEN",service.createFee(monthly("SERVICE","10000")).status());
+        var rows=generated();assertEquals(2,rows.size());
+        assertEquals(0,new BigDecimal("800000").compareTo(rows.get(0).getAmountDue()));
+        assertEquals(0,new BigDecimal("655000").compareTo(rows.get(1).getAmountDue()));
+        assertEquals("UNPAID",rows.get(0).getPaymentStatus());assertEquals(LocalDate.of(2027,1,31),rows.get(0).getDueDate());
+    }
+    @Test void invalidPriceAndDuplicateAreRejected(){
+        assertThrows(ResponseStatusException.class,()->service.createFee(monthly("SERVICE","2499")));
+        assertThrows(ResponseStatusException.class,()->service.createFee(monthly("SERVICE","16501")));
+        assertThrows(ResponseStatusException.class,()->service.createFee(monthly("MANAGEMENT","6999")));
+        when(fees.existsByFeeCodeAndFeePeriod("SERVICE","2026-12")).thenReturn(true);
+        assertThrows(ResponseStatusException.class,()->service.createFee(monthly("SERVICE","10000")));
+        verify(charges,never()).saveAll(any());
+    }
+    @Test void parkingSkipsApartmentWithoutVehicles(){service.createFee(monthly("PARKING",null));var rows=generated();assertEquals(1,rows.size());assertEquals(0,new BigDecimal("1340000").compareTo(rows.get(0).getAmountDue()));assertEquals(2,rows.get(0).getMotorbikeSnapshot().intValue());}
+    @Test void utilitiesStartWithNullAmount(){service.createFee(monthly("WATER",null));var rows=generated();assertEquals(2,rows.size());assertNull(rows.get(0).getAmountDue());}
+    @Test void donationDoesNotGenerateCharges(){var now=FeeRules.today();service.createFee(new FeeRequest("DONATION","Quỹ A",null,null,now,now.plusDays(1),""));verify(charges,never()).saveAll(any());}
+    @Test void expiredDonationCannotBeUsed(){Fee f=new Fee();f.setFeeCode("DONATION");f.setIsActive(true);f.setOpenUntil(FeeRules.today().minusDays(1));when(fees.findForUpdate(10L)).thenReturn(Optional.of(f));assertThrows(ResponseStatusException.class,()->chargeService.createApartmentFee(new ApartmentFeeRequest(1L,10L,"VOLUNTARY",BigDecimal.TEN,"")));verify(charges,never()).save(any());}
+    @Test void autoCalculatedChargeCannotBeEdited(){Fee f=new Fee();f.setFeeCode("SERVICE");ApartmentFee c=new ApartmentFee();c.setFeeId(10L);when(charges.findById(1L)).thenReturn(Optional.of(c));when(fees.findById(10L)).thenReturn(Optional.of(f));assertThrows(ResponseStatusException.class,()->chargeService.updateApartmentFee(1L,new ApartmentFeeRequest(null,null,null,BigDecimal.TEN,null)));}
+    @Test void completionAndOverdueAreDerived(){Fee f=new Fee();f.setFeeCategory("MANDATORY");ApartmentFee c=new ApartmentFee();c.setDueDate(FeeRules.today().minusDays(1));c.setAmountDue(BigDecimal.TEN);assertEquals("OVERDUE",FeeRules.paymentStatus(c));assertEquals("OPEN",FeeRules.status(f,List.of(c)));c.setPaymentStatus("PAID");assertEquals("COMPLETED",FeeRules.status(f,List.of(c)));}
+    @Test void providerAmountCanBeSavedAndReadAgain(){
+        Fee f=new Fee();f.setFeeId(10L);f.setFeeName("Phí điện");f.setFeeCode("ELECTRICITY");f.setFeeCategory("MANDATORY");f.setCalculationType("PROVIDER");
+        ApartmentFee c=new ApartmentFee();c.setApartmentFeeId(1L);c.setFeeId(10L);c.setApartmentId(1L);c.setFeePeriod("2026-12");
+        when(charges.findById(1L)).thenReturn(Optional.of(c));when(fees.findById(10L)).thenReturn(Optional.of(f));when(fees.findAll()).thenReturn(List.of(f));when(charges.save(c)).thenReturn(c);
+        assertEquals(0,BigDecimal.valueOf(350000).compareTo(chargeService.updateApartmentFee(1L,new ApartmentFeeRequest(null,null,null,BigDecimal.valueOf(350000),null)).amountDue()));
+        assertEquals(0,BigDecimal.valueOf(350000).compareTo(chargeService.getApartmentFeeById(1L).amountDue()));verify(charges).save(c);
+    }
+}

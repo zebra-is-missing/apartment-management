@@ -22,7 +22,7 @@ public class ApartmentFee {
     @Column(name = "fee_period", nullable = false, length = 20)
     private String feePeriod;
 
-    @Column(name = "amount_due", nullable = false, precision = 12, scale = 2)
+    @Column(name = "amount_due", precision = 12, scale = 2)
     private BigDecimal amountDue;
 
     @Column(name = "due_date", nullable = false)
@@ -88,4 +88,30 @@ public class ApartmentFee {
     public void setPaymentStatus(String paymentStatus) {
         this.paymentStatus = paymentStatus;
     }
+
+    @Column(name = "description", columnDefinition = "TEXT")
+    private String description;
+
+    @Column(name = "created_at")
+    private java.time.LocalDateTime createdAt;
+
+    @Column(name = "area_snapshot", precision = 8, scale = 2)
+    private BigDecimal areaSnapshot;
+
+    @Column(name = "motorbike_snapshot")
+    private Integer motorbikeSnapshot;
+
+    @Column(name = "car_snapshot")
+    private Integer carSnapshot;
+
+    public String getDescription() { return description; }
+    public void setDescription(String value) { this.description = value; }
+    public java.time.LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(java.time.LocalDateTime value) { this.createdAt = value; }
+    public BigDecimal getAreaSnapshot() { return areaSnapshot; }
+    public void setAreaSnapshot(BigDecimal value) { this.areaSnapshot = value; }
+    public Integer getMotorbikeSnapshot() { return motorbikeSnapshot; }
+    public void setMotorbikeSnapshot(Integer value) { this.motorbikeSnapshot = value; }
+    public Integer getCarSnapshot() { return carSnapshot; }
+    public void setCarSnapshot(Integer value) { this.carSnapshot = value; }
 }
