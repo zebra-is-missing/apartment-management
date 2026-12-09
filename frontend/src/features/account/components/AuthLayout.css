@@ -11,7 +11,7 @@
 
 .auth-card {
   width: 100%;
-  max-width: 440px;
+  max-width: 480px;
   padding: 36px;
   border-radius: 20px;
   background: #fff;
@@ -113,6 +113,97 @@
   border-radius: 8px;
   color: #b42318;
   font-size: 14px;
+}
+
+.actor-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 5px;
+  background: #f1f4fa;
+  border-radius: 12px;
+  margin-bottom: 14px;
+}
+
+.actor-tab {
+  border: 0;
+  background: transparent;
+  padding: 10px 12px;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #5b6b83;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.actor-tab:hover {
+  color: #25324b;
+}
+
+.actor-tab.is-active {
+  background: #fff;
+  color: #465b93;
+  box-shadow: 0 2px 8px rgba(29, 52, 94, 0.1);
+}
+
+.actor-role-hint {
+  margin: 0 0 18px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: #f6f8fd;
+  border: 1px solid #e3e9f6;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #4b5b75;
+}
+
+.actor-role-hint strong {
+  color: #25324b;
+}
+
+.role-choice-list {
+  display: grid;
+  gap: 10px;
+}
+
+.role-choice-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #dce3ef;
+  border-radius: 11px;
+  cursor: pointer;
+  background: #fff;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.role-choice-card input[type="radio"] {
+  width: auto;
+  margin-top: 3px;
+  accent-color: #465b93;
+}
+
+.role-choice-card.is-selected {
+  border-color: #526ca9;
+  background: #f6f8fd;
+}
+
+.role-choice-card strong {
+  display: block;
+  font-size: 14px;
+  color: #25324b;
+  margin-bottom: 2px;
+}
+
+.role-choice-card small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #66758c;
+  font-weight: 400;
 }
 
 @media (max-width: 480px) {

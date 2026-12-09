@@ -59,3 +59,18 @@ spring.jpa.hibernate.ddl-auto=validate
 Set `DB_PASSWORD` in the backend terminal (prefer secure input) and run `./gradlew.bat bootRun`. Run Frontend with `npm.cmd run dev` from `frontend`.
 
 **Do not use `docker compose down -v` unless you intend to delete all MySQL data stored in the project volume.**
+
+### Cấp quyền Ban quản trị lần đầu
+
+1. Người vận hành mở PowerShell ở thư mục `backend`, tạo mã ngẫu nhiên và chạy backend với cấu hình MySQL đang dùng.
+
+   ```powershell
+   $env:APP_ADMIN_SETUP_CODE = [guid]::NewGuid().ToString('N')
+   $env:APP_ADMIN_SETUP_CODE
+   .\gradlew.bat bootRun
+   ```
+
+2. Người vận hành chuyển mã riêng cho thành viên Ban quản trị đã được xác minh. Trên màn **Đăng ký**, mở **Thiết lập Ban quản trị lần đầu**, nhập mã cùng thông tin tài khoản và gửi biểu mẫu. Sau đó đăng nhập bằng tài khoản vừa tạo. Nếu đã có tài khoản đang hoạt động, có thể dùng mục **Tài khoản → Thiết lập Ban quản trị**.
+3. Đăng ký thông thường tạo yêu cầu **Chờ duyệt**. Ban quản trị mở menu tài khoản rồi chọn **Nhân sự và phân quyền** để duyệt, cấp quyền hoặc khóa tài khoản. Tài khoản khóa mất quyền truy cập, còn lịch sử nghiệp vụ được giữ lại.
+
+Có thể bỏ biến `APP_ADMIN_SETUP_CODE` ở lần khởi động sau. Các vai trò `ADMIN` và `MANAGER` từ phiên bản cũ được xem là Người thu tiền cho đến khi được cấp lại quyền. Mặc định khóa phiên được tạo khi backend khởi động. Đặt `APP_AUTH_SECRET` bằng một giá trị ngẫu nhiên và lưu ngoài Git nếu cần giữ phiên qua lần khởi động lại hoặc dùng nhiều máy chủ.

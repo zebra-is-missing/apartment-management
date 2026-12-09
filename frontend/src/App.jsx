@@ -1,10 +1,23 @@
-
-import { useState } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { useEffect, useState } from "react";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useSearchParams,
+} from "react-router-dom";
 
 // Account
 import LoginPage from "./features/account/pages/LoginPage";
+import AccountPage from "./features/account/pages/AccountPage";
 import RegisterPage from "./features/account/pages/RegisterPage";
+import {
+  AUTH_CHANGED_EVENT,
+  clearAuthSession,
+  getStoredAccount,
+} from "./features/account/utils/authStorage";
+import { isAdminRole } from "./features/account/utils/roles";
 
 // Fees
 import FeeList from "./features/fees/pages/FeeList";
@@ -12,6 +25,7 @@ import ApartmentFeeList from "./features/fees/pages/ApartmentFeeList";
 
 // Apartment
 import ApartmentList from "./features/apartments/pages/ApartmentList";
+import ApartmentDetailsPage from "./features/apartments/pages/ApartmentDetailsPage";
 
 // Payment
 import FeeCollectionPage from "./features/payment/pages/FeeCollectionPage";
@@ -19,53 +33,100 @@ import PaymentHistoryPage from "./features/payment/pages/PaymentHistoryPage";
 import PaymentStatisticsPage from "./features/payment/pages/PaymentStatisticsPage";
 import PaymentDebtPage from "./features/payment/pages/PaymentDebtPage";
 import PaymentOverviewPage from "./features/payment/pages/PaymentOverviewPage";
-import MockManagementPage from "./features/payment/pages/MockManagementPage";
-import MockSettingsPage from "./features/payment/pages/MockSettingsPage";
+import BuildingSettingsPage from "./features/apartments/pages/BuildingSettingsPage";
+import ResidentDetailsPage from "./features/residents/pages/ResidentDetailsPage";
+
+//Residents
+import ResidentsPage from "./features/residents/pages/ResidentsPage";
 
 // Layout
 import MainLayout from "./layouts/MainLayout";
 
-// Giữ nguyên giao diện và logic Fees
-function FeesPage() {
-  const [page, setPage] = useState("fees");
+function FeesPage({ isAdmin }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const page = searchParams.get("tab") === "apartmentFees" ? "apartmentFees" : "fees";
+
+  function setPage(tab) {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (tab === "apartmentFees") next.set("tab", tab);
+      else next.delete("tab");
+      return next;
+    });
+  }
 
   return (
-    <div style={{ padding: "20px" }}>
-      <nav
-        style={{
-          display: "flex",
-          gap: "12px",
-          marginBottom: "24px",
-        }}
-      >
+    <div className="page-container">
+      <header className="page-header"><h2>Loại phí và khoản thu</h2></header>
+      <nav className="payment-tabs" aria-label="Loại phí và khoản thu">
         <button
           type="button"
+          aria-pressed={page === "fees"}
+          className={page === "fees" ? "active" : undefined}
           onClick={() => setPage("fees")}
-          disabled={page === "fees"}
         >
-          Quản lý loại phí
+          Loại phí
         </button>
 
         <button
           type="button"
+          className={page === "apartmentFees" ? "active" : undefined}
+          aria-pressed={page === "apartmentFees"}
           onClick={() => setPage("apartmentFees")}
-          disabled={page === "apartmentFees"}
         >
-          Quản lý khoản thu
+          Khoản thu
         </button>
       </nav>
 
-      {page === "fees" ? <FeeList /> : <ApartmentFeeList />}
+      {page === "fees" ? (
+        <FeeList isAdmin={isAdmin} />
+      ) : (
+        <ApartmentFeeList isAdmin={isAdmin} />
+      )}
     </div>
   );
 }
 
+function RequireAuth({ account, children }) {
+  const location = useLocation();
+  if (!account) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ from: `${location.pathname}${location.search}` }}
+      />
+    );
+  }
+  return children;
+}
+
+function RequireAdmin({ account, children }) {
+  if (!isAdminRole(account?.role)) {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+}
+
 export default function App() {
-  const [currentAccount, setCurrentAccount] = useState(null);
+  const [currentAccount, setCurrentAccount] = useState(getStoredAccount);
+
+  useEffect(() => {
+    const syncAuth = () => setCurrentAccount(getStoredAccount());
+    window.addEventListener(AUTH_CHANGED_EVENT, syncAuth);
+    window.addEventListener("storage", syncAuth);
+    return () => {
+      window.removeEventListener(AUTH_CHANGED_EVENT, syncAuth);
+      window.removeEventListener("storage", syncAuth);
+    };
+  }, []);
 
   function handleLogout() {
+    clearAuthSession();
     setCurrentAccount(null);
   }
+
+  const isAdmin = isAdminRole(currentAccount?.role);
 
   return (
     <BrowserRouter>
@@ -73,51 +134,58 @@ export default function App() {
         {/* Account - không hiển thị sidebar */}
         <Route
           path="/login"
-          element={<LoginPage onLogin={setCurrentAccount} />}
+          element={
+            currentAccount ? (
+              <Navigate to="/" replace />
+            ) : (
+              <LoginPage onLogin={setCurrentAccount} />
+            )
+          }
         />
 
         <Route
           path="/register"
-          element={<RegisterPage />}
+          element={
+            currentAccount ? <Navigate to="/" replace /> : <RegisterPage />
+          }
         />
 
-        {/* Layout chính */}
+        {/* Layout chính - bắt buộc đăng nhập */}
         <Route
           path="/"
           element={
-            <MainLayout
-              account={currentAccount}
-              onLogout={handleLogout}
-            />
+            <RequireAuth account={currentAccount}>
+              <MainLayout
+                account={currentAccount}
+                onLogout={handleLogout}
+              />
+            </RequireAuth>
           }
         >
           {/* Home */}
-          <Route index element={<PaymentOverviewPage home />} />
+          <Route
+            index
+            element={<PaymentOverviewPage home account={currentAccount} />}
+          />
 
           {/* Fees */}
-          <Route path="fees" element={<FeesPage />} />
+          <Route path="fees" element={<FeesPage isAdmin={isAdmin} />} />
 
           {/* Payment */}
           <Route
             path="payments"
-            element={<PaymentOverviewPage />}
+            element={<PaymentOverviewPage account={currentAccount} />}
           />
           <Route
             path="payments/fees"
-            element={<FeeCollectionPage />}
+            element={<FeeCollectionPage account={currentAccount} />}
           />
           <Route
             path="payments/collect"
-            element={<FeeCollectionPage />}
+            element={<FeeCollectionPage account={currentAccount} />}
           />
-          <Route
-            path="payments/debts"
-            element={<PaymentDebtPage />}
-          />
-          <Route
-            path="payments/history"
-            element={<PaymentHistoryPage />}
-          />
+          <Route path="payments/debts" element={<PaymentDebtPage />} />
+          <Route path="payments/history" element={<PaymentHistoryPage />} />
           <Route
             path="payments/statistics"
             element={<PaymentStatisticsPage />}
@@ -129,35 +197,37 @@ export default function App() {
             element={<ApartmentList />}
           />
 
-          {/* Residents - mô phỏng */}
+          <Route path="apartments/:apartmentId" element={<ApartmentDetailsPage />} />
+
+          <Route path="account" element={<AccountPage account={currentAccount} isAdmin={isAdmin} />} />
+
+          {/* Residents */}
+          <Route path="residents" element={<ResidentsPage isAdmin={isAdmin} />} />
+
+          <Route path="residents/:residentId" element={<ResidentDetailsPage isAdmin={isAdmin} />} />
+
+          {/* Settings - chỉ Ban quản trị */}
           <Route
-            path="residents"
+            path="settings"
             element={
-              <MockManagementPage
-                key="residents"
-                kind="residents"
-              />
+              <RequireAdmin account={currentAccount}>
+                <BuildingSettingsPage />
+              </RequireAdmin>
             }
           />
 
-          {/* Settings */}
           <Route
-            path="settings"
-            element={<MockSettingsPage />}
+            path="settings/apartments"
+            element={<RequireAdmin account={currentAccount}><ApartmentList key="setup" manage /></RequireAdmin>}
           />
 
           {/* Reports */}
-          <Route
-            path="reports"
-            element={<PaymentStatisticsPage />}
-          />
+          <Route path="reports" element={<PaymentStatisticsPage />} />
 
           {/* Fallback */}
           <Route
             path="*"
-            element={
-              <Navigate to="/payments/collect" replace />
-            }
+            element={<Navigate to="/payments/collect" replace />}
           />
         </Route>
       </Routes>

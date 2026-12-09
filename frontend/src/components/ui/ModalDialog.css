@@ -1,0 +1,31 @@
+.dashboard-shell .app-dialog {
+  width: min(560px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  overflow: auto;
+  color: var(--text);
+}
+
+.app-dialog::backdrop {
+  background: rgb(15 23 42 / 44%);
+  backdrop-filter: blur(4px);
+}
+
+.app-dialog .modal-header,
+.app-dialog .modal-footer {
+  position: sticky;
+  z-index: 1;
+  gap: 12px;
+  background: var(--surface);
+}
+
+.app-dialog .modal-header {
+  top: 0;
+}
+
+.app-dialog .modal-footer {
+  bottom: 0;
+}

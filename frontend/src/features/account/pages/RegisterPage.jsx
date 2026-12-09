@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -12,6 +11,7 @@ const initialForm = {
   confirmPassword: "",
   fullName: "",
   phone: "",
+  setupCode: "",
 };
 
 export default function RegisterPage() {
@@ -59,17 +59,18 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      await accountApi.register({
+      const result = await accountApi.register({
         username,
         email,
         password: form.password,
         fullName,
         phone: form.phone.trim(),
+        ...(form.setupCode.trim() ? { setupCode: form.setupCode.trim() } : {}),
       });
 
       navigate("/login", {
         replace: true,
-        state: { registered: true },
+        state: { registered: result.status, username },
       });
     } catch (err) {
       setError(err.message);
@@ -81,7 +82,7 @@ export default function RegisterPage() {
   return (
     <AuthLayout
       title="Tạo tài khoản"
-      subtitle="Đăng ký tài khoản sử dụng hệ thống BlueMoon."
+      subtitle="Gửi yêu cầu tài khoản để Ban quản trị xác minh và kích hoạt."
     >
       <form className="auth-form" onSubmit={handleSubmit}>
         {error && (
@@ -97,9 +98,7 @@ export default function RegisterPage() {
             maxLength={100}
             autoComplete="name"
             value={form.fullName}
-            onChange={(e) =>
-              updateField("fullName", e.target.value)
-            }
+            onChange={(e) => updateField("fullName", e.target.value)}
             placeholder="Nhập họ và tên"
           />
         </label>
@@ -112,9 +111,7 @@ export default function RegisterPage() {
             maxLength={50}
             autoComplete="username"
             value={form.username}
-            onChange={(e) =>
-              updateField("username", e.target.value)
-            }
+            onChange={(e) => updateField("username", e.target.value)}
             placeholder="Tối thiểu 3 ký tự"
           />
         </label>
@@ -127,9 +124,7 @@ export default function RegisterPage() {
             maxLength={100}
             autoComplete="email"
             value={form.email}
-            onChange={(e) =>
-              updateField("email", e.target.value)
-            }
+            onChange={(e) => updateField("email", e.target.value)}
             placeholder="example@gmail.com"
           />
         </label>
@@ -141,9 +136,7 @@ export default function RegisterPage() {
             maxLength={20}
             autoComplete="tel"
             value={form.phone}
-            onChange={(e) =>
-              updateField("phone", e.target.value)
-            }
+            onChange={(e) => updateField("phone", e.target.value)}
             placeholder="Không bắt buộc"
           />
         </label>
@@ -157,9 +150,7 @@ export default function RegisterPage() {
             maxLength={72}
             autoComplete="new-password"
             value={form.password}
-            onChange={(e) =>
-              updateField("password", e.target.value)
-            }
+            onChange={(e) => updateField("password", e.target.value)}
             placeholder="Từ 8 đến 72 ký tự"
           />
         </label>
@@ -171,12 +162,19 @@ export default function RegisterPage() {
             type="password"
             autoComplete="new-password"
             value={form.confirmPassword}
-            onChange={(e) =>
-              updateField("confirmPassword", e.target.value)
-            }
+            onChange={(e) => updateField("confirmPassword", e.target.value)}
             placeholder="Nhập lại mật khẩu"
           />
         </label>
+
+        <details>
+          <summary>Thiết lập Ban quản trị lần đầu</summary>
+          <label className="auth-field">
+            Mã thiết lập do người vận hành cung cấp
+            <input type="password" maxLength={256} autoComplete="off" value={form.setupCode}
+              onChange={(event) => updateField("setupCode", event.target.value)} />
+          </label>
+        </details>
 
         <button
           type="submit"

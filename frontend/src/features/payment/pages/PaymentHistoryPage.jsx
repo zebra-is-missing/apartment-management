@@ -7,6 +7,8 @@ import { workspaceApi } from '../api/workspaceApi'
 import useRemote from '../hooks/useRemote'
 import { Feedback, SelectField } from '../components/WorkspaceControls'
 import { formatCurrency, formatDateTime, getPaymentMethodLabel } from '../utils/formatters'
+import ModalDialog from '../../../components/ui/ModalDialog'
+import '../receipt.css'
 
 export default function PaymentHistoryPage() {
     const catalog = useRemote(workspaceApi.options)
@@ -40,7 +42,7 @@ export default function PaymentHistoryPage() {
         finally { setExporting(false) }
     }
     const rows = history.data?.items ?? []
-    return <div className="page-container">
+    return <div className="page-container payment-history">
         <div className="page-header"><div><div className="page-eyebrow">SỔ THU PHÍ</div><h2>Lịch sử thanh toán</h2><p className="muted-text">Tra cứu phiếu thu theo căn hộ, người thu, loại phí và kỳ thu.</p></div><div className="page-actions"><button className="btn btn-secondary" disabled={exporting || history.loading} onClick={exportHistory}>{exporting ? 'Đang xuất…' : 'Xuất Excel'}</button><button className="btn btn-secondary" disabled={history.loading} onClick={history.reload}>Làm mới</button></div></div>
         <Feedback error={exportError || catalog.error || history.error} retry={() => { catalog.reload(); history.reload() }} />
         <section className="surface history-filter-surface"><div className="workspace-filters primary-history-filters">
@@ -54,9 +56,15 @@ export default function PaymentHistoryPage() {
             </tbody></table></div>}
             <div className="table-pagination"><span>Trang {page + 1} · {history.loading?'Đang tải…':history.error?'—':history.data?.total ?? 0} phiếu</span><div><button className="btn btn-secondary btn-sm" disabled={!page || history.loading} onClick={() => { close(); setPage(p => p - 1) }}>Trước</button> <button className="btn btn-secondary btn-sm" disabled={history.loading || (page + 1) * 20 >= (history.data?.total ?? 0)} onClick={() => { close(); setPage(p => p + 1) }}>Sau</button></div></div>
         </section>
-        {(detail || detailLoading || detailError) && <div className="modal-backdrop" onClick={close}><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="receipt-title" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === 'Escape') close() }}><div className="modal-header"><h3 id="receipt-title">{detail ? `Phiếu thu #${detail.paymentId}` : 'Chi tiết phiếu thu'}</h3><button className="icon-btn" aria-label="Đóng" autoFocus onClick={close}>✕</button></div><div className="modal-body">
-            {detailLoading ? <p>Đang tải phiếu thu…</p> : detailError ? <Feedback error={detailError} /> : <><div className="receipt-actions"><button className="btn btn-primary" onClick={() => window.print()}>In / Lưu PDF</button></div><ReceiptPrint receipt={detail} /></>}
-
-        </div></section></div>}
+        {(detail || detailLoading || detailError) && (
+            <ModalDialog className="receipt-dialog" title={detail ? `Biên lai thu #${detail.paymentId}` : 'Chi tiết biên lai'}
+                onDismiss={close} footer={<>
+                    <button type="button" className="btn btn-secondary" onClick={close}>Đóng</button>
+                    {detail && <button type="button" className="btn btn-primary" onClick={() => window.print()}>In / Lưu PDF</button>}
+                </>}>
+                {detailLoading ? <p role="status">Đang tải phiếu thu…</p> : detailError ? <Feedback error={detailError} /> : <ReceiptPrint receipt={detail} preview />}
+            </ModalDialog>
+        )}
+        {detail && <div className="history-receipt-output"><ReceiptPrint receipt={detail} /></div>}
     </div>
 }

@@ -1,4 +1,3 @@
-
 package com.apartment.backend.fee.controller;
 
 import com.apartment.backend.fee.dto.ApartmentFeeRequest;
@@ -95,5 +94,9 @@ public class ApartmentFeeController {
         apartmentFeeService.deleteApartmentFee(id);
 
         return ResponseEntity.noContent().build();
+    }
+    @GetMapping("/apartments")
+    public java.util.List<com.apartment.backend.fee.dto.FeeApartment> getApartments() {
+        return apartmentFeeService.getApartments();
     }
 }

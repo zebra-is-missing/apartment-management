@@ -1,0 +1,55 @@
+.dashboard-shell .app-dialog.receipt-dialog {
+  width: min(700px, calc(100% - 32px));
+}
+
+.receipt-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.receipt-fields dt {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.receipt-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.receipt-preview .receipt-items {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+
+.dashboard-shell .receipt-preview .data-table :is(th, td) {
+  padding: 10px;
+  white-space: normal;
+}
+
+.dashboard-shell .receipt-preview .data-table .text-right {
+  white-space: nowrap;
+}
+
+.history-receipt-output {
+  display: none;
+}
+
+@media print {
+  .page-container.payment-history > .history-receipt-output {
+    display: block !important;
+  }
+
+  .receipt-fields {
+    border-radius: 0;
+    font-size: 10pt;
+  }
+}

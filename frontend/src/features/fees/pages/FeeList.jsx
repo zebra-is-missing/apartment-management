@@ -1,187 +1,102 @@
-
 import { useEffect, useState } from "react";
-import {
-  getAllFees,
-  createFee,
-  updateFee,
-  deleteFee,
-} from "../services/feeApi";
+import useRemote from "../../payment/hooks/useRemote";
 import FeeForm from "../components/FeeForm";
+import { categories, calculations, feeStatuses, feeUnitPrices, period, date, errorText } from "../feeUi";
+import { closeFee, createFee, getAllFees } from "../services/feeApi";
+import "../fees.css";
 
-function FeeList() {
-  const [fees, setFees] = useState([]);
-  const [loading, setLoading] = useState(true);
+const loadFees = (_, options) => getAllFees(options);
+
+export default function FeeList({ isAdmin = false }) {
+  const { data: fees = [], loading, error: loadError, reload } = useRemote(loadFees);
+  const [showForm, setShowForm] = useState(false);
+  const [closing, setClosing] = useState(null);
   const [error, setError] = useState("");
 
-  const [showForm, setShowForm] = useState(false);
-  const [editingFee, setEditingFee] = useState(null);
-  const [deletingId, setDeletingId] = useState(null);
-
-  const loadFees = async () => {
-    try {
-      setError("");
-      const data = await getAllFees();
-      setFees(data);
-    } catch (err) {
-      console.error(err);
-      setError("Không thể tải danh sách loại phí.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    const load = async () => {
-      await loadFees();
-    };
-    load();
-  }, []);
+    const timer = setInterval(reload, 60000);
+    return () => clearInterval(timer);
+  }, [reload]);
 
-  const handleAdd = () => {
-    setEditingFee(null);
-    setShowForm(true);
-  };
-
-  const handleEdit = (fee) => {
-    setEditingFee(fee);
-    setShowForm(true);
-  };
-
-  const handleCancel = () => {
-    setEditingFee(null);
+  async function save(data) {
+    await createFee(data);
     setShowForm(false);
-  };
+    reload();
+  }
 
-  const handleSave = async (feeData) => {
-    if (editingFee) {
-      await updateFee(editingFee.feeId, feeData);
-    } else {
-      await createFee(feeData);
-    }
-
-    await loadFees();
-    handleCancel();
-  };
-
-  const handleDeactivate = async (fee) => {
-    const confirmed = window.confirm(
-      `Bạn có chắc muốn ngừng sử dụng loại phí "${fee.feeName}"?`
-    );
-
-    if (!confirmed) return;
-
+  async function close(fee) {
+    if (!window.confirm(`Đóng đợt thu "${fee.feeName}"? Các khoản thu đã tạo vẫn được giữ nguyên.`)) return;
+    setClosing(fee.feeId);
+    setError("");
     try {
-      setDeletingId(fee.feeId);
-      await deleteFee(fee.feeId);
-      await loadFees();
+      await closeFee(fee.feeId);
+      reload();
     } catch (err) {
-      console.error(err);
-      setError("Không thể ngừng sử dụng loại phí.");
+      setError(errorText(err));
     } finally {
-      setDeletingId(null);
+      setClosing(null);
     }
-  };
+  }
 
   return (
-    <div style={{ padding: "24px", width: "100%", boxSizing: "border-box" }}>
-      <h1>Quản lý loại phí</h1>
-
-      <div style={{ marginBottom: "20px" }}>
-        <button type="button" onClick={handleAdd}>
-          + Thêm loại phí
-        </button>
-      </div>
-
-      {showForm && (
-        <div
-          style={{
-            border: "1px solid #888",
-            padding: "20px",
-            marginBottom: "24px",
-            borderRadius: "8px",
-          }}
-        >
-          <FeeForm
-            key={editingFee?.feeId ?? "new"}
-            initialData={editingFee}
-            onSubmit={handleSave}
-            onCancel={handleCancel}
-          />
-        </div>
+    <section className="surface fee-page">
+      <header className="surface-heading fee-heading">
+        <h3>Danh sách loại phí</h3>
+        {isAdmin && (
+          <button type="button" className="btn btn-primary" aria-haspopup="dialog" onClick={() => setShowForm(true)}>
+            + Tạo loại phí
+          </button>
+        )}
+      </header>
+      {isAdmin && showForm && <FeeForm onSubmit={save} onCancel={() => setShowForm(false)} />}
+      {(error || loadError) && <p className="state-box fee-error" role="alert">{error || loadError}</p>}
+      {loading && <p className="state-box" role="status">Đang tải danh sách loại phí…</p>}
+      {!loading && !loadError && (
+        fees.length === 0 ? <p className="state-box">Chưa có loại phí nào.</p> : (
+          <div className="table-responsive">
+            <table className="data-table fee-table">
+              <thead>
+                <tr><th>ID</th><th>Tên loại phí</th><th>Danh mục</th><th>Cách tính</th><th className="text-right">Đơn giá</th><th>Đợt thu</th><th>Tình trạng</th>{isAdmin && <th>Thao tác</th>}</tr>
+              </thead>
+              <tbody>
+                {fees.map((fee) => {
+                  const statusLabel = feeStatuses[fee.status] ?? fee.status;
+                  const canClose = isAdmin && ["OPEN", "SCHEDULED"].includes(fee.status);
+                  const unitPrices = feeUnitPrices(fee);
+                  return (
+                    <tr key={fee.feeId}>
+                      <td>{fee.feeId}</td>
+                      <td>
+                        {fee.feeName}
+                        {fee.feeCode === "DONATION" && <small>Quỹ quyên góp</small>}
+                        {!fee.feeCode && <small>Dữ liệu cũ</small>}
+                        {fee.description && <small>{fee.description}</small>}
+                      </td>
+                      <td>{categories[fee.feeCategory] ?? fee.feeCategory ?? "—"}</td>
+                      <td>{calculations[fee.calculationType] ?? fee.calculationType ?? "—"}</td>
+                      <td className="text-right">
+                        {unitPrices.length ? unitPrices.map((price) => <div key={price}>{price}</div>) : "—"}
+                      </td>
+                      <td>{fee.feeCode === "DONATION" ? `${date(fee.openFrom)} – ${date(fee.openUntil)}` : period(fee.feePeriod)}</td>
+                      <td>
+                        <span className={`fee-status ${fee.status}`}>{statusLabel}</span>
+                      </td>
+                      {isAdmin && <td>
+                        {canClose && (
+                          <button type="button" className="btn btn-danger btn-sm"
+                            disabled={closing !== null} onClick={() => close(fee)}>
+                            {closing === fee.feeId ? "Đang xử lý…" : "Đóng đợt thu"}
+                          </button>
+                        )}
+                      </td>}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )
       )}
-
-      {error && <p role="alert" style={{ color: "red" }}>{error}</p>}
-
-      {loading ? (
-        <p>Đang tải danh sách loại phí...</p>
-      ) : fees.length === 0 ? (
-        <p>Chưa có loại phí nào.</p>
-      ) : (
-        <div style={{ overflowX: "auto" }}>
-          <table
-            border="1"
-            cellPadding="12"
-            style={{
-              borderCollapse: "collapse",
-              width: "100%",
-            }}
-          >
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Tên loại phí</th>
-                <th>Danh mục</th>
-                <th>Cách tính</th>
-                <th>Đơn giá</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {fees.map((fee) => (
-                <tr key={fee.feeId}>
-                  <td>{fee.feeId}</td>
-                  <td>{fee.feeName}</td>
-                  <td>{fee.feeCategory}</td>
-                  <td>{fee.calculationType}</td>
-                  <td>
-                    {Number(fee.unitPrice).toLocaleString("vi-VN")} đ
-                  </td>
-                  <td>
-                    {fee.isActive
-                      ? "Đang hoạt động"
-                      : "Ngừng hoạt động"}
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      onClick={() => handleEdit(fee)}
-                    >
-                      Sửa
-                    </button>
-
-                    {fee.isActive && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeactivate(fee)}
-                        disabled={deletingId === fee.feeId}
-                        style={{ marginLeft: "8px" }}
-                      >
-                        {deletingId === fee.feeId
-                          ? "Đang xử lý..."
-                          : "Ngừng hoạt động"}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+    </section>
   );
 }
-
-export default FeeList;

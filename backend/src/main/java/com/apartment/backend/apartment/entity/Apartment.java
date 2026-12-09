@@ -26,6 +26,12 @@ public class Apartment {
     @Column(name = "apartment_type", length = 50)
     private String apartmentType;
 
+    @Column(name = "motorbike_count", nullable = false)
+    private int motorbikeCount;
+
+    @Column(name = "car_count", nullable = false)
+    private int carCount;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -66,6 +72,22 @@ public class Apartment {
 
     public void setApartmentType(String apartmentType) {
         this.apartmentType = apartmentType;
+    }
+
+    public int getMotorbikeCount() {
+        return motorbikeCount;
+    }
+
+    public void setMotorbikeCount(int motorbikeCount) {
+        this.motorbikeCount = motorbikeCount;
+    }
+
+    public int getCarCount() {
+        return carCount;
+    }
+
+    public void setCarCount(int carCount) {
+        this.carCount = carCount;
     }
 
     public LocalDateTime getCreatedAt() {
