@@ -1,236 +1,108 @@
-
 import { useState } from "react";
+import { collectionError } from "../services/feeCollectionApi";
 
-const emptyForm = {
-  apartmentId: "",
-  feeId: "",
-  feePeriod: "",
-  amountDue: "",
-  dueDate: "",
-  paymentStatus: "UNPAID",
-};
-
-function ApartmentFeeForm({
-  initialData,
-  fees,
-  onSubmit,
-  onCancel,
-}) {
-  const [formData, setFormData] = useState(
-    initialData
-      ? {
-          apartmentId: initialData.apartmentId,
-          feeId: initialData.feeId,
-          feePeriod: initialData.feePeriod,
-          amountDue: initialData.amountDue,
-          dueDate: initialData.dueDate,
-          paymentStatus: initialData.paymentStatus,
-        }
-      : { ...emptyForm }
-  );
-
+const normalize = (s) => String(s).trim().toLocaleLowerCase("vi");
+const money = (n) => Number(n).toLocaleString("vi-VN");
+const validAmount = (n) => Number.isSafeInteger(Number(n)) && Number(n) > 0 && Number(n) <= 9999999999;
+export default function ApartmentFeeForm({ apartments, onSubmit, onCancel }) {
+  const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [category, setCategory] = useState("MANDATORY");
+  const [feeType, setFeeType] = useState("SERVICE");
+  const [price, setPrice] = useState("");
+  const [amount, setAmount] = useState("");
+  const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
+  const exact = apartments.filter(a => normalize(a.apartmentNumber) === normalize(query));
+  const selected = apartments.find(a => a.id === selectedId && normalize(a.apartmentNumber) === normalize(query))
+    ?? (exact.length === 1 ? exact[0] : null);
+  const matches = apartments.filter(a => normalize(a.apartmentNumber).includes(normalize(query)));
+  const mandatory = category === "MANDATORY";
+  const total = mandatory
+    ? Math.round(Number(selected?.area ?? 0) * Number(price))
+    : Number(amount);
+  const allowed = selected && (mandatory ? validAmount(price) && Number(selected.area) > 0 : validAmount(amount))
+    && Number.isSafeInteger(total) && total > 0 && total <= 9999999999;
 
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
+  function choose(a) {
+    setSelectedId(a.id); setQuery(a.apartmentNumber); setOpen(false);
+  }
 
-  const handleSubmit = async (e) => {
+  async function submit(e) {
     e.preventDefault();
-    setError("");
-
-    const apartmentId = Number(formData.apartmentId);
-    const feeId = Number(formData.feeId);
-    const amountDue = Number(formData.amountDue);
-
-    if (
-      !Number.isSafeInteger(apartmentId) ||
-      apartmentId <= 0 ||
-      !Number.isSafeInteger(feeId) ||
-      feeId <= 0
-    ) {
-      setError("ID căn hộ và loại phí phải là số nguyên dương.");
-      return;
-    }
-
-    if (
-      formData.amountDue === "" ||
-      !Number.isFinite(amountDue) ||
-      amountDue < 0
-    ) {
-      setError("Số tiền phải là số không âm.");
-      return;
-    }
-
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(formData.feePeriod)) {
-      setError("Kỳ thu phải có dạng YYYY-MM.");
-      return;
-    }
-
-    if (!formData.dueDate) {
-      setError("Vui lòng chọn hạn thanh toán.");
-      return;
-    }
-
-    setSaving(true);
-
+    if (!allowed || saving) return;
+    setError(""); setSaving(true);
     try {
       await onSubmit({
-        apartmentId,
-        feeId,
-        feePeriod: formData.feePeriod,
-        amountDue,
-        dueDate: formData.dueDate,
-        paymentStatus: formData.paymentStatus,
+        apartmentId: selected.id, category,
+        ...(mandatory ? { feeType, unitPrice: Number(price) } : { amount: Number(amount) }),
+        description: description.trim(),
       });
-    } catch (err) {
-      console.error(err);
-
-      const status = err.response?.status;
-
-      if (status === 409) {
-        setError("Khoản thu đã tồn tại trong kỳ này.");
-      } else if (status === 400) {
-        setError("Dữ liệu không hợp lệ. Hãy kiểm tra lại.");
-      } else if (status === 404) {
-        setError("Không tìm thấy khoản thu hoặc loại phí.");
-      } else {
-        setError(
-          "Không thể lưu khoản thu. Kiểm tra ID căn hộ và kết nối backend."
-        );
-      }
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const activeFees = fees.filter(
-    (fee) =>
-      fee.isActive ||
-      Number(fee.feeId) === Number(formData.feeId)
-  );
+    } catch (err) { setError(collectionError(err)); }
+    finally { setSaving(false); }
+  }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <h2>
-        {initialData ? "Sửa khoản thu" : "Thêm khoản thu"}
-      </h2>
-
-      <div>
-        <label htmlFor="apartmentId">ID căn hộ</label>
-        <input
-          id="apartmentId"
-          name="apartmentId"
-          type="number"
-          min="1"
-          step="1"
-          value={formData.apartmentId}
-          onChange={handleChange}
-          required
-        />
+    <form className="fc-form" onSubmit={submit}>
+      <h2>Thêm khoản thu</h2>
+      <div className="fc-field fc-picker" onBlur={e => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}>
+        <label htmlFor="fc-apartment">Căn hộ</label>
+        <input id="fc-apartment" autoComplete="off" placeholder="Nhập tên hoặc mã căn hộ"
+          value={query} onFocus={() => setOpen(true)}
+          onChange={e => { setQuery(e.target.value); setSelectedId(null); setOpen(true); }}
+          onKeyDown={e => { if (e.key === "Escape") setOpen(false); if (e.key === "ArrowDown") setOpen(true); }} />
+        {open && matches.length > 0 && <div className="fc-options" aria-label="Gợi ý căn hộ">
+          {matches.map(a => <button key={a.id} type="button" onClick={() => choose(a)}>
+            <span>{a.apartmentNumber}{exact.length > 1 ? ` (#${a.id})` : ""}</span><small>{a.area} m²</small>
+          </button>)}
+        </div>}
+        {query.trim() && matches.length === 0 && <small className="fc-error">(Căn hộ chưa được đăng ký)</small>}
+        {query.trim() && matches.length > 0 && !selected && <small>Chọn một căn hộ trong danh sách.</small>}
+        {apartments.length === 0 && <small>Chưa có căn hộ. Hãy đăng ký căn hộ trước.</small>}
       </div>
-
-      <div>
-        <label htmlFor="feeId">Loại phí</label>
-        <select
-          id="feeId"
-          name="feeId"
-          value={formData.feeId}
-          onChange={handleChange}
-          required
-        >
-          <option value="">-- Chọn loại phí --</option>
-
-          {activeFees.map((fee) => (
-            <option key={fee.feeId} value={fee.feeId}>
-              {fee.feeName} -{" "}
-              {Number(fee.unitPrice).toLocaleString("vi-VN")} đ
-            </option>
-          ))}
+      <div className="fc-field">
+        <label htmlFor="fc-category">Danh mục</label>
+        <select id="fc-category" value={category} onChange={e => setCategory(e.target.value)}>
+          <option value="MANDATORY">Bắt buộc</option>
+          <option value="VOLUNTARY">Tự nguyện</option>
         </select>
       </div>
-
-      <div>
-        <label htmlFor="feePeriod">Kỳ thu (YYYY-MM)</label>
-        <input
-          id="feePeriod"
-          name="feePeriod"
-          type="month"
-          value={formData.feePeriod}
-          onChange={handleChange}
-          required
-        />
+      {mandatory ? <>
+        <div className="fc-field">
+          <label htmlFor="fc-type">Loại phí</label>
+          <select id="fc-type" value={feeType} onChange={e => setFeeType(e.target.value)}>
+            <option value="SERVICE">Phí dịch vụ</option>
+            <option value="MANAGEMENT">Phí quản lý</option>
+          </select>
+        </div>
+        <p className="fc-summary">Căn hộ: <strong>{selected ? `${selected.area} m²` : "Chưa chọn"}</strong></p>
+        <div className="fc-field">
+          <label htmlFor="fc-price">Giá / 1 m² (VNĐ)</label>
+          <input id="fc-price" type="number" min="1" max="9999999999" step="1" required
+            value={price} onChange={e => setPrice(e.target.value)} />
+        </div>
+        <p className="fc-total">Tổng số tiền (VNĐ): <strong>{money(total || 0)}</strong></p>
+      </> : <div className="fc-field">
+        <label htmlFor="fc-amount">Số tiền (VNĐ)</label>
+        <input id="fc-amount" type="number" min="1" max="9999999999" step="1" required
+          value={amount} onChange={e => setAmount(e.target.value)} />
+      </div>}
+      <div className="fc-field">
+        <label htmlFor="fc-description">Mô tả</label>
+        <textarea id="fc-description" rows="3" maxLength="2000" value={description}
+          onChange={e => setDescription(e.target.value)} />
       </div>
-
-      <div>
-        <label htmlFor="amountDue">Số tiền phải thu</label>
-        <input
-          id="amountDue"
-          name="amountDue"
-          type="number"
-          min="0"
-          step="0.01"
-          value={formData.amountDue}
-          onChange={handleChange}
-          required
-        />
-      </div>
-
-      <div>
-        <label htmlFor="dueDate">Hạn thanh toán</label>
-        <input
-          id="dueDate"
-          name="dueDate"
-          type="date"
-          value={formData.dueDate}
-          onChange={handleChange}
-          required
-        />
-      </div>
-
-      <div>
-        <label htmlFor="paymentStatus">
-          Trạng thái thanh toán
-        </label>
-        <select
-          id="paymentStatus"
-          name="paymentStatus"
-          value={formData.paymentStatus}
-          onChange={handleChange}
-        >
-          <option value="UNPAID">Chưa thanh toán</option>
-          <option value="PARTIAL">Thanh toán một phần</option>
-          <option value="PAID">Đã thanh toán</option>
-        </select>
-      </div>
-
-      {error && (
-        <p role="alert" style={{ color: "red" }}>
-          {error}
-        </p>
-      )}
-
-      <div>
-        <button type="submit" disabled={saving}>
-          {saving ? "Đang lưu..." : "Lưu"}
-        </button>
-
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={saving}
-        >
-          Hủy
-        </button>
+      {mandatory && <label className="fc-check"><input type="checkbox" checked readOnly disabled /> Đang thu</label>}
+      {error && <p className="fc-error" role="alert">{error}</p>}
+      <div className="fc-actions">
+        <button type="submit" className="fc-primary" disabled={!allowed || saving}>{saving ? "Đang lưu..." : "Lưu"}</button>
+        <button type="button" disabled={saving} onClick={onCancel}>Hủy</button>
       </div>
     </form>
   );
 }
-
-export default ApartmentFeeForm;

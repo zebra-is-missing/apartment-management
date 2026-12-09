@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import {
   getAllFees,
@@ -146,7 +145,7 @@ function FeeList() {
                   <td>{fee.feeCategory}</td>
                   <td>{fee.calculationType}</td>
                   <td>
-                    {Number(fee.unitPrice).toLocaleString("vi-VN")} đ
+                    {fee.collectionCode ? "Theo khoản thu" : `${Number(fee.unitPrice).toLocaleString("vi-VN")} đ`}
                   </td>
                   <td>
                     {fee.isActive
@@ -154,14 +153,11 @@ function FeeList() {
                       : "Ngừng hoạt động"}
                   </td>
                   <td>
-                    <button
-                      type="button"
-                      onClick={() => handleEdit(fee)}
-                    >
-                      Sửa
-                    </button>
+                    {fee.collectionCode ? <span>Mẫu hệ thống</span> : (
+                      <button type="button" onClick={() => handleEdit(fee)}>Sửa</button>
+                    )}
 
-                    {fee.isActive && (
+                    {!fee.collectionCode && fee.isActive && (
                       <button
                         type="button"
                         onClick={() => handleDeactivate(fee)}

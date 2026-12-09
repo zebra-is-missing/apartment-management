@@ -1,11 +1,10 @@
-
 import { useState } from "react";
 
 import FeeList from "./features/fees/pages/FeeList";
 import ApartmentFeeList from "./features/fees/pages/ApartmentFeeList";
 
 function App() {
-  const [page, setPage] = useState("fees");
+  const [page, setPage] = useState("apartmentFees");
 
   return (
     <div style={{ padding: "20px" }}>

@@ -1,0 +1,30 @@
+.fc-page { text-align: left; padding: 16px; color: var(--text-h, inherit); font-size: 15px; }
+.fc-page * { box-sizing: border-box; }
+.fc-header, .fc-toolbar, .fc-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fc-header { justify-content: space-between; margin-bottom: 20px; }
+.fc-header h1 { font-size: 30px; margin: 0; letter-spacing: -.5px; }
+.fc-page button, .fc-page input, .fc-page select, .fc-page textarea { font: inherit; padding: 9px 12px; border: 1px solid var(--border,#aaa); border-radius: 6px; }
+.fc-page button { cursor: pointer; }
+.fc-page button:disabled { cursor: not-allowed; opacity: .55; }
+.fc-page .fc-primary { background: #2563eb; border-color: #2563eb; color: white; }
+.fc-form { border: 1px solid var(--border,#aaa); border-radius: 10px; padding: 22px; max-width: 640px; margin: 0 0 24px; display: grid; gap: 15px; }
+.fc-form h2 { margin: 0 0 4px; }
+.fc-field { display: grid; gap: 5px; }
+.fc-picker { position: relative; }
+.fc-options { max-height: 180px; overflow-y: auto; border: 1px solid var(--border,#aaa); border-radius: 6px; background: var(--bg,#fff); }
+.fc-options button { display: flex; justify-content: space-between; width: 100%; border: 0; text-align: left; background: transparent; color: inherit; }
+.fc-options button:hover, .fc-options button:focus-visible { background: var(--accent-bg,#eee); }
+.fc-summary, .fc-total { display: flex; justify-content: space-between; gap: 12px; padding: 10px; background: var(--code-bg,#eee); border-radius: 6px; }
+.fc-total { font-size: 18px; }
+.fc-check { display: flex; gap: 8px; align-items: center; }
+.fc-actions { justify-content: flex-end; }
+.fc-error { color: #e34b4b; margin: 8px 0; }
+.fc-toolbar { margin-bottom: 16px; }
+.fc-table-wrap { overflow-x: auto; }
+.fc-table { border-collapse: collapse; width: 100%; min-width: 850px; }
+.fc-table td, .fc-table th { padding: 12px 10px; border-bottom: 1px solid var(--border,#aaa); text-align: left; vertical-align: middle; }
+.fc-table th { background: var(--code-bg,#eee); }
+.fc-money { white-space: nowrap; }
+.fc-desc { display: block; color: var(--text,#888); overflow-wrap: anywhere; }
+.fc-page .fc-unpaid { background: #fff0c2; color: #854d0e; border: 1px solid #e5b94b; }
+.fc-paid { color: #218a51; font-weight: 600; }
