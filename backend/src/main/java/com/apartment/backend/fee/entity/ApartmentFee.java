@@ -31,6 +31,13 @@ public class ApartmentFee {
     @Column(name = "payment_status", nullable = false, length = 20)
     private String paymentStatus = "UNPAID";
 
+    @Column(name = "collection_type", length = 20)
+    private String collectionType;
+
+    public String getCollectionType() {
+        return collectionType;
+    }
+
     // Getters and Setters
 
     public Long getApartmentFeeId() {

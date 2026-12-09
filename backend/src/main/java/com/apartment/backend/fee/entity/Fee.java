@@ -30,6 +30,13 @@ public class Fee {
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
+    @Column(name = "collection_code", length = 20)
+    private String collectionCode;
+
+    public String getCollectionCode() {
+        return collectionCode;
+    }
+
     // Getters and Setters
 
     public Long getFeeId() {
