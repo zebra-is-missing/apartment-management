@@ -3,6 +3,9 @@ package com.apartment.backend.resident.service;
 import com.apartment.backend.apartment.entity.Apartment;
 import com.apartment.backend.apartment.repository.ApartmentRepository;
 import com.apartment.backend.resident.dto.ResidentDtos.ApartmentLinkSummary;
+import com.apartment.backend.resident.dto.ResidentDtos.ResidenceEvent;
+import com.apartment.backend.resident.dto.ResidentDtos.ResidenceEventRequest;
+import com.apartment.backend.resident.dto.ResidentDtos.ResidenceEventType;
 import com.apartment.backend.resident.dto.ResidentDtos.ResidentRequest;
 import com.apartment.backend.resident.dto.ResidentDtos.ResidentResponse;
 import com.apartment.backend.resident.entity.ApartmentResident;
@@ -16,6 +19,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -23,6 +29,11 @@ import java.util.stream.Collectors;
 
 @Service
 public class ResidentService {
+
+    private static final ZoneId RESIDENCE_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final Comparator<ApartmentResident> STAY_ORDER = Comparator
+            .comparing(ApartmentResident::getMoveInDate)
+            .thenComparing(ApartmentResident::getId);
 
     private final ResidentRepository residentRepository;
     private final ApartmentResidentRepository apartmentResidentRepository;
@@ -73,26 +84,26 @@ public class ResidentService {
         }
 
         var saved = residentRepository.save(resident);
-        syncApartmentLink(saved, request, true);
+        syncApartmentLink(saved, request);
 
         return toResponse(saved, apartmentResidentRepository.findByResident_Id(saved.getId()));
     }
 
     @Transactional
     public ResidentResponse updateResident(Long id, ResidentRequest request) {
-        var resident = residentRepository.findById(id)
+        var resident = residentRepository.findForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy cư dân với ID: " + id));
 
         applyResidentFields(resident, request);
         var updated = residentRepository.save(resident);
-        syncApartmentLink(updated, request, false);
+        syncApartmentLink(updated, request);
 
         return toResponse(updated, apartmentResidentRepository.findByResident_Id(updated.getId()));
     }
 
     @Transactional
     public void deleteResident(Long id) {
-        if (!residentRepository.existsById(id)) {
+        if (residentRepository.findForUpdate(id).isEmpty()) {
             throw new IllegalArgumentException("Không tìm thấy cư dân để xóa với ID: " + id);
         }
         if (declarations.existsByResidentId(id)) {
@@ -107,6 +118,10 @@ public class ResidentService {
         if (fullName.isBlank()) {
             throw new IllegalArgumentException("Họ và tên cư dân không được để trống.");
         }
+        if (request.dateOfBirth() != null && resident.getDateOfDeath() != null
+                && request.dateOfBirth().isAfter(resident.getDateOfDeath())) {
+            throw new IllegalArgumentException("Ngày sinh phải trước hoặc bằng ngày mất.");
+        }
         resident.setFullName(fullName);
         resident.setDateOfBirth(request.dateOfBirth());
         resident.setGender(normalizeBlankToNull(request.gender()));
@@ -114,50 +129,196 @@ public class ResidentService {
         resident.setIdCardNumber(normalizeBlankToNull(request.idCardNumber()));
     }
 
-    private void syncApartmentLink(Resident resident, ResidentRequest request, boolean isCreate) {
+    private void syncApartmentLink(Resident resident, ResidentRequest request) {
         Long apartmentId = request.apartmentId();
         if (apartmentId == null) {
             return;
         }
 
+        var links = apartmentResidentRepository.findByResident_Id(resident.getId());
+        var latest = links.stream().max(STAY_ORDER).orElse(null);
+        LocalDate today = LocalDate.now(RESIDENCE_ZONE);
+        if (latest != null && latest.getApartment().getId().equals(apartmentId)) {
+            LocalDate start = request.moveInDate() != null ? request.moveInDate() : latest.getMoveInDate();
+            if (latest.getMoveOutDate() == null || latest.getMoveOutDate().isAfter(today)) {
+                requireLivingResident(resident);
+                validateStayDates(resident, start, request.moveOutDate());
+                if ((latest.isHouseholdSplit() && !start.equals(latest.getMoveInDate()))
+                        || links.stream().anyMatch(link -> link != latest
+                                && (link.getMoveOutDate() == null || link.getMoveOutDate().isAfter(start)))) {
+                    throw new IllegalArgumentException("Ngày vào ở xung đột với lịch sử cư trú.");
+                }
+                latest.setMoveInDate(start);
+                latest.setMoveOutDate(request.moveOutDate());
+                updateHouseholdRole(latest, request.isHeadOfHousehold(), request.relationshipToHead());
+                return;
+            }
+            if (start.equals(latest.getMoveInDate())) {
+                if (!Objects.equals(request.moveOutDate(), latest.getMoveOutDate())) {
+                    throw new IllegalArgumentException("Đợt cư trú đã kết thúc. Ghi nhận chuyển đến để tạo đợt mới.");
+                }
+                return;
+            }
+        }
+        LocalDate start = request.moveInDate() != null ? request.moveInDate() : today;
+        openStay(resident, latest, apartmentId, start, request.moveOutDate(),
+                request.isHeadOfHousehold(), request.relationshipToHead(), false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ResidenceEvent> getResidenceEvents(Long id) {
+        var resident = residentRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cư dân."));
+        return residenceEvents(resident);
+    }
+
+    @Transactional
+    public List<ResidenceEvent> recordResidenceEvent(Long id, ResidenceEventRequest request) {
+        var resident = residentRepository.findForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cư dân."));
+        var date = request.date();
+        if (request.type() == null || date == null) {
+            throw new IllegalArgumentException("Chọn loại biến động và ngày có hiệu lực.");
+        }
+        var links = apartmentResidentRepository.findByResident_Id(id);
+        var latest = links.stream().max(STAY_ORDER).orElse(null);
+        switch (request.type()) {
+            case BIRTH -> {
+                if (date.isAfter(LocalDate.now(RESIDENCE_ZONE))
+                        || (resident.getDateOfBirth() != null && !resident.getDateOfBirth().equals(date))
+                        || (resident.getDateOfDeath() != null && date.isAfter(resident.getDateOfDeath()))
+                        || links.stream().anyMatch(link -> date.isAfter(link.getMoveInDate()))) {
+                    throw new IllegalArgumentException("Ngày sinh phải khớp hồ sơ và không được sau ngày hiện tại, ngày mất hoặc ngày vào ở.");
+                }
+                resident.setDateOfBirth(date);
+            }
+            case DEATH -> {
+                if (date.equals(resident.getDateOfDeath())) {
+                    break;
+                }
+                requireLivingResident(resident);
+                if (date.isAfter(LocalDate.now(RESIDENCE_ZONE))
+                        || (resident.getDateOfBirth() != null && date.isBefore(resident.getDateOfBirth()))
+                        || (latest != null && date.isBefore(latest.getMoveInDate()))) {
+                    throw new IllegalArgumentException("Ngày mất phải từ ngày sinh và ngày vào ở gần nhất đến ngày hiện tại.");
+                }
+                resident.setDateOfDeath(date);
+                links.stream().filter(link -> isStayingOn(link, date)).forEach(link -> link.setMoveOutDate(date));
+            }
+            case MOVE_OUT -> {
+                requireLivingResident(resident);
+                if (latest == null || date.isBefore(latest.getMoveInDate())
+                        || (latest.getMoveOutDate() != null && !date.equals(latest.getMoveOutDate()))) {
+                    throw new IllegalArgumentException("Cần có đợt cư trú chưa kết thúc tại ngày chuyển đi.");
+                }
+                latest.setMoveOutDate(date);
+            }
+            case MOVE_IN, HOUSEHOLD_SPLIT -> {
+                boolean split = request.type() == ResidenceEventType.HOUSEHOLD_SPLIT;
+                if (latest != null && date.equals(latest.getMoveInDate())
+                        && latest.getApartment().getId().equals(request.apartmentId())
+                        && latest.isHouseholdSplit() == split) {
+                    break;
+                }
+                if (split && (latest == null || !isStayingOn(latest, date)
+                        || latest.getApartment().getId().equals(request.apartmentId()))) {
+                    throw new IllegalArgumentException("Tách hộ cần đợt cư trú đang có hiệu lực và căn hộ mới khác căn hộ cũ.");
+                }
+                openStay(resident, latest, request.apartmentId(), date, null,
+                        split || Boolean.TRUE.equals(request.isHeadOfHousehold()),
+                        split ? null : request.relationshipToHead(), split);
+            }
+        }
+        return residenceEvents(resident);
+    }
+
+    private void openStay(Resident resident, ApartmentResident latest, Long apartmentId, LocalDate start,
+                          LocalDate end, Boolean head, String relationship, boolean split) {
+        requireLivingResident(resident);
+        validateStayDates(resident, start, end);
+        if (apartmentId == null) {
+            throw new IllegalArgumentException("Chọn căn hộ đến.");
+        }
         Apartment apartment = apartmentRepository.findById(apartmentId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy căn hộ với ID: " + apartmentId));
-
-        var existingLinks = apartmentResidentRepository.findByResident_Id(resident.getId());
-        ApartmentResident link = existingLinks.stream()
-                .filter(ar -> Objects.equals(ar.getApartment().getId(), apartmentId))
-                .findFirst()
-                .orElseGet(() -> {
-                    if (!isCreate && !existingLinks.isEmpty()) {
-                        var first = existingLinks.get(0);
-                        first.setApartment(apartment);
-                        return first;
-                    }
-                    var created = new ApartmentResident();
-                    created.setResident(resident);
-                    created.setApartment(apartment);
-                    return created;
-                });
-
+        if (latest != null) {
+            LocalDate previousEnd = latest.getMoveOutDate();
+            LocalDate today = LocalDate.now(RESIDENCE_ZONE);
+            if (start.isBefore(latest.getMoveInDate())
+                    || (previousEnd != null && !previousEnd.isAfter(today) && start.isBefore(previousEnd))) {
+                throw new IllegalArgumentException("Ngày vào ở xung đột với đợt cư trú trước.");
+            }
+            if (previousEnd == null || start.isBefore(previousEnd)) {
+                if (latest.getApartment().getId().equals(apartmentId)) {
+                    throw new IllegalArgumentException("Cư dân đã có đợt cư trú chưa kết thúc tại căn hộ này.");
+                }
+                latest.setMoveOutDate(start);
+            }
+        }
+        var link = new ApartmentResident();
+        link.setResident(resident);
         link.setApartment(apartment);
-
-        if (request.isHeadOfHousehold() != null) {
-            link.setIsHeadOfHousehold(request.isHeadOfHousehold());
-        }
-        link.setRelationshipToHead(normalizeBlankToNull(request.relationshipToHead()));
-
-        if (request.moveInDate() != null) {
-            link.setMoveInDate(request.moveInDate());
-        } else if (link.getMoveInDate() == null) {
-            link.setMoveInDate(LocalDate.now());
-        }
-
-        link.setMoveOutDate(request.moveOutDate());
+        link.setMoveInDate(start);
+        link.setMoveOutDate(end);
+        link.setHouseholdSplit(split);
+        updateHouseholdRole(link, head, relationship);
         apartmentResidentRepository.save(link);
+    }
+
+    private void updateHouseholdRole(ApartmentResident link, Boolean head, String relationship) {
+        String normalizedRelationship = normalizeBlankToNull(relationship);
+        if (normalizedRelationship != null && normalizedRelationship.length() > 50) {
+            throw new IllegalArgumentException("Quan hệ với chủ hộ tối đa 50 ký tự.");
+        }
+        if (head != null) {
+            link.setIsHeadOfHousehold(head);
+        }
+        link.setRelationshipToHead(normalizedRelationship);
+    }
+
+    private void requireLivingResident(Resident resident) {
+        if (resident.getDateOfDeath() != null) {
+            throw new IllegalArgumentException("Cư dân đã được ghi nhận mất.");
+        }
+    }
+
+    private void validateStayDates(Resident resident, LocalDate start, LocalDate end) {
+        if (end != null && end.isBefore(start)) {
+            throw new IllegalArgumentException("Ngày chuyển đi phải từ ngày vào ở trở đi.");
+        }
+        if (resident.getDateOfBirth() != null && start.isBefore(resident.getDateOfBirth())) {
+            throw new IllegalArgumentException("Ngày vào ở phải từ ngày sinh trở đi.");
+        }
+    }
+
+    private boolean isStayingOn(ApartmentResident link, LocalDate date) {
+        return !date.isBefore(link.getMoveInDate())
+                && (link.getMoveOutDate() == null || date.isBefore(link.getMoveOutDate()));
+    }
+
+    private List<ResidenceEvent> residenceEvents(Resident resident) {
+        var events = new ArrayList<ResidenceEvent>();
+        if (resident.getDateOfBirth() != null) {
+            events.add(new ResidenceEvent(ResidenceEventType.BIRTH, resident.getDateOfBirth(), null, null, null));
+        }
+        if (resident.getDateOfDeath() != null) {
+            events.add(new ResidenceEvent(ResidenceEventType.DEATH, resident.getDateOfDeath(), null, null, null));
+        }
+        apartmentResidentRepository.findByResident_Id(resident.getId()).stream().sorted(STAY_ORDER.reversed())
+                .forEach(link -> {
+                    var apartment = link.getApartment();
+                    var type = link.isHouseholdSplit() ? ResidenceEventType.HOUSEHOLD_SPLIT : ResidenceEventType.MOVE_IN;
+                    events.add(new ResidenceEvent(type, link.getMoveInDate(), link.getId(), apartment.getId(), apartment.getApartmentNumber()));
+                    if (link.getMoveOutDate() != null && !link.getMoveOutDate().equals(resident.getDateOfDeath())) {
+                        events.add(new ResidenceEvent(ResidenceEventType.MOVE_OUT, link.getMoveOutDate(), link.getId(), apartment.getId(), apartment.getApartmentNumber()));
+                    }
+                });
+        return events.stream().sorted(Comparator.comparing(ResidenceEvent::date).reversed()).toList();
     }
 
     private ResidentResponse toResponse(Resident resident, List<ApartmentResident> links) {
         var apartmentSummaries = links.stream()
+                .sorted(STAY_ORDER.reversed())
                 .map(ar -> new ApartmentLinkSummary(
                         ar.getId(),
                         ar.getApartment().getId(),
@@ -170,16 +331,23 @@ public class ResidentService {
                 ))
                 .toList();
 
-        ApartmentResident activeOrLatest = links.stream()
-                .filter(ar -> ar.getMoveOutDate() == null)
-                .findFirst()
-                .orElse(links.isEmpty() ? null : links.get(links.size() - 1));
+        LocalDate today = LocalDate.now(RESIDENCE_ZONE);
+        var current = links.stream().filter(link -> isStayingOn(link, today)).max(STAY_ORDER).orElse(null);
+        var upcoming = links.stream().filter(link -> link.getMoveInDate().isAfter(today)).min(STAY_ORDER).orElse(null);
+        var activeOrLatest = current != null ? current : upcoming;
+        if (activeOrLatest == null) {
+            activeOrLatest = links.stream().max(STAY_ORDER).orElse(null);
+        }
 
         String residencyStatus;
-        if (activeOrLatest == null) {
-            residencyStatus = "UNASSIGNED";
-        } else if (activeOrLatest.getMoveOutDate() == null) {
+        if (resident.getDateOfDeath() != null) {
+            residencyStatus = "DECEASED";
+        } else if (current != null) {
             residencyStatus = "RESIDING";
+        } else if (upcoming != null) {
+            residencyStatus = "SCHEDULED";
+        } else if (activeOrLatest == null) {
+            residencyStatus = "UNASSIGNED";
         } else {
             residencyStatus = "MOVED_OUT";
         }

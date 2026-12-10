@@ -43,7 +43,7 @@ export const residentApi = {
     getByApartmentId: (id, options) =>
         request(`?${new URLSearchParams({ apartmentId: id })}`, options),
 
-    listDeclarations: (residentId) => request(`/${residentId}/declarations`),
+    listDeclarations: (residentId, options) => request(`/${residentId}/declarations`, options),
 
     saveDeclaration: (residentId, declarationId, data) =>
         request(`/${residentId}/declarations${declarationId ? `/${declarationId}` : ""}`, {
@@ -55,6 +55,11 @@ export const residentApi = {
         request(`/${residentId}/declarations/${declarationId}`, { method: "DELETE" }),
 
     getById: (id, options) => request(`/${id}`, options),
+    listResidenceEvents: (id, options) => request(`/${id}/residence-events`, options),
+    recordResidenceEvent: (id, data) => request(`/${id}/residence-events`, {
+        method: "POST",
+        body: JSON.stringify(data),
+    }),
 
     create: (data) =>
         request("", {
