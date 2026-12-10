@@ -27,7 +27,7 @@ public class PaymentWorkspaceService {
     private static final String FIELDS = """
         af.apartment_fee_id AS apartmentFeeId, af.apartment_id AS apartmentId,
         a.apartment_number AS apartmentNumber, af.fee_id AS feeId, f.fee_name AS feeName,
-        f.fee_category AS feeCategory, af.fee_period AS feePeriod, af.amount_due AS amountDue,
+        f.fee_category AS feeCategory, f.fee_code AS feeCode, af.fee_period AS feePeriod, af.amount_due AS amountDue,
         af.due_date AS dueDate, af.payment_status AS paymentStatus,
         p.payment_id AS paymentId, p.payment_method AS paymentMethod, p.paid_at AS paidAt,
         p.received_by AS receivedBy, u.full_name AS collectorName, p.total_amount AS receiptTotal,
@@ -35,9 +35,9 @@ public class PaymentWorkspaceService {
         """;
 
     public Map<String, Object> options() {
-        List<Map<String, Object>> fees = jdbc.queryForList("SELECT fee_id AS id, fee_name AS label, fee_category AS category FROM fees ORDER BY fee_name", Map.of());
+        List<Map<String, Object>> fees = jdbc.queryForList("SELECT fee_id AS id, fee_name AS label, fee_category AS category, fee_code AS feeCode FROM fees ORDER BY fee_name", Map.of());
         fees.forEach(f -> {
-            FeeGroup group = FeeGroup.classify((String) f.get("category"), (String) f.get("label"));
+            FeeGroup group = FeeGroup.classify((String) f.get("feeCode"), (String) f.get("category"), (String) f.get("label"));
             f.put("group", group.name());
             f.put("requirement", FeePolicy.resolve(group, (String) f.get("category")).name());
         });
@@ -118,7 +118,7 @@ public class PaymentWorkspaceService {
     static BigDecimal money(Object value) { return value == null ? BigDecimal.ZERO : new BigDecimal(value.toString()); }
 
     static void enrich(Map<String, Object> row) {
-        FeeGroup group = FeeGroup.classify((String) row.get("feeCategory"), (String) row.get("feeName"));
+        FeeGroup group = FeeGroup.classify((String) row.get("feeCode"), (String) row.get("feeCategory"), (String) row.get("feeName"));
         FeePolicy policy = FeePolicy.resolve(group, (String) row.get("feeCategory"));
         row.put("feeGroup", group.name()); row.put("requirement", policy.name());
         boolean paid = "PAID".equals(row.get("paymentStatus"));

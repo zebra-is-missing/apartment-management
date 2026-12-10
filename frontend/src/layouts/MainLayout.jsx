@@ -15,6 +15,7 @@ const pages = [
   { path: '/fees', label: 'Loại phí & Khoản thu', icon: 'debt' },
   { path: '/payments', label: 'Tổng quan thanh toán', icon: 'wallet', group: 'TÀI CHÍNH' },
   { path: '/payments/fees', label: 'Thu phí căn hộ', icon: 'debt' },
+  { path: '/payments/funds', label: 'Thu quỹ', icon: 'heart' },
   { path: '/payments/history', label: 'Lịch sử giao dịch', icon: 'history' },
   { path: '/reports', label: 'Báo cáo', icon: 'chart', group: 'PHÂN TÍCH' },
   { path: '/settings', label: 'Thiết lập hệ thống', icon: 'settings', group: 'HỆ THỐNG', adminOnly: true },

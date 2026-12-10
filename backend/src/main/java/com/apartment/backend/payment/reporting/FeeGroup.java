@@ -11,6 +11,11 @@ public enum FeeGroup {
     public final String label;
     FeeGroup(String label) { this.label = label; }
 
+    public static FeeGroup classify(String code, String category, String name) {
+        if ("DONATION".equals(code) && "VOLUNTARY".equals(category)) return CONTRIBUTION;
+        return classify(category, name);
+    }
+
     public static FeeGroup classify(String category, String name) {
         if (category != null) {
             try { return valueOf(category.toUpperCase(Locale.ROOT)); } catch (IllegalArgumentException ignored) { }

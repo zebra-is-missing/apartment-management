@@ -4,7 +4,7 @@ import { formatCurrency } from '../utils/formatters'
 
 export function PaymentTabs() {
     const location = useLocation()
-    return <nav className="payment-tabs" aria-label="Khoản thu và công nợ">{[['/payments/fees','Khoản thu','debt'],['/payments/debts','Công nợ & quá hạn','wallet']].map(([url,label,icon]) => <NavLink key={url} to={url} end className={({isActive})=>isActive || (url==='/payments/fees' && location.pathname==='/payments/collect') ? 'active' : ''}><PaymentIcon name={icon} size={18}/>{label}</NavLink>)}</nav>
+    return <nav className="payment-tabs" aria-label="Khoản thu và công nợ">{[['/payments/fees','Khoản thu','debt'],['/payments/funds','Thu quỹ','heart'],['/payments/debts','Công nợ & quá hạn','wallet']].map(([url,label,icon]) => <NavLink key={url} to={url} end className={({isActive})=>isActive || (url==='/payments/fees' && location.pathname==='/payments/collect') ? 'active' : ''}><PaymentIcon name={icon} size={18}/>{label}</NavLink>)}</nav>
 }
 export function Metric({ label, value, hint, icon = 'wallet', tone = 'purple', loading, error, money = true }) {
     return <section className={`metric metric-${tone}`}><div className="metric-top"><span>{label}</span><span className="metric-icon"><PaymentIcon name={icon} size={22}/></span></div><strong className="metric-value">{loading ? 'Đang tải…' : error ? '—' : money ? formatCurrency(value) : value}</strong><p>{hint}</p></section>

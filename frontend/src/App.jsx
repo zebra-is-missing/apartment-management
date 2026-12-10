@@ -28,6 +28,7 @@ import ApartmentList from "./features/apartments/pages/ApartmentList";
 import ApartmentDetailsPage from "./features/apartments/pages/ApartmentDetailsPage";
 
 // Payment
+import FundCollectionPage from "./features/payment/pages/FundCollectionPage";
 import FeeCollectionPage from "./features/payment/pages/FeeCollectionPage";
 import PaymentHistoryPage from "./features/payment/pages/PaymentHistoryPage";
 import PaymentStatisticsPage from "./features/payment/pages/PaymentStatisticsPage";
@@ -184,6 +185,7 @@ export default function App() {
             path="payments/collect"
             element={<FeeCollectionPage account={currentAccount} />}
           />
+          <Route path="payments/funds" element={<FundCollectionPage account={currentAccount} />} />
           <Route path="payments/debts" element={<PaymentDebtPage />} />
           <Route path="payments/history" element={<PaymentHistoryPage />} />
           <Route

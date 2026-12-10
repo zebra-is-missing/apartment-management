@@ -71,7 +71,8 @@ public class AuthInterceptor implements HandlerInterceptor {
         }
         if (HttpMethod.POST.matches(method)) {
             return "/api/payments".equals(path)
-                    || "/api/payment-workspace/contributions".equals(path);
+                    || "/api/payment-workspace/contributions".equals(path)
+                    || "/api/payment-workspace/funds/collect".equals(path);
         }
         return false;
     }

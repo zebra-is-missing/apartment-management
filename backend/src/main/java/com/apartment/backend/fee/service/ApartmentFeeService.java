@@ -60,11 +60,7 @@ public class ApartmentFeeService {
         BigDecimal amount = money(r.amountDue(), true);
         Fee fee;
         if ("VOLUNTARY".equals(r.category())) {
-            if (r.feeId() == null)
-                throw bad("Vui lòng chọn quỹ");
-            fee = fees.findForUpdate(r.feeId()).orElseThrow(() -> missing("Không tìm thấy quỹ"));
-            if (!"DONATION".equals(fee.getFeeCode()) || !"OPEN".equals(status(fee, List.of())))
-                throw conflict("Quỹ không mở thu");
+            throw bad("Hãy sử dụng màn Thu quỹ để ghi nhận đóng góp trực tiếp.");
         } else if ("OTHER".equals(r.category())) {
             fee = new Fee();
             fee.setFeeCode("OTHER");

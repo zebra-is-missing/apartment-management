@@ -1,0 +1,10 @@
+.fund-page .fund-filter { display: grid; gap: 12px; }
+.fund-filter .workspace-field { max-width: 600px; }
+.fund-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.fund-toolbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: end; gap: 12px; margin: 12px 0 18px; }
+.fund-table { min-width: 800px; }
+.fund-table .fund-amount { width: 150px; max-width: 100%; border: 1px solid #b8c4d4; border-radius: 8px; padding: 8px 10px; text-align: right; font: inherit; }
+.fund-receipt { display: block; margin-top: 5px; }
+.fund-save { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 16px; }
+.fund-save > div { margin-right: auto; }
+.fund-save p { margin: 4px 0 0; }

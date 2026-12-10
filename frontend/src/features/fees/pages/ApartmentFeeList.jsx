@@ -12,7 +12,6 @@ import {
   getFeesByApartmentId,
   updateApartmentFee,
 } from "../services/apartmentFeeApi";
-import { getAllFees } from "../services/feeApi";
 import "../fees.css";
 
 const loadApartments = (_, options) => getFeeApartments(options);
@@ -61,8 +60,8 @@ export default function ApartmentFeeList({ isAdmin = false }) {
     setOpening(true);
     setError("");
     try {
-      const [fees, eligibleApartments] = await Promise.all([getAllFees(), getFeeApartments()]);
-      setForm({ scope: apartmentFilter, fees, apartments: eligibleApartments });
+      const eligibleApartments = await getFeeApartments();
+      setForm({ scope: apartmentFilter, apartments: eligibleApartments });
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -81,11 +80,10 @@ export default function ApartmentFeeList({ isAdmin = false }) {
     <section className="surface fee-page apartment-fee-page">
       <header className="surface-heading fee-heading">
         <h3>Khoản thu căn hộ</h3>
-        {isAdmin && (
-          <button type="button" className="btn btn-primary" aria-haspopup="dialog" disabled={opening} onClick={add}>
-            + Thêm khoản thu
-          </button>
-        )}
+        <div className="fee-actions">
+          <Link className="btn btn-secondary" to="/payments/funds">Thu quỹ</Link>
+          {isAdmin && <button type="button" className="btn btn-primary" aria-haspopup="dialog" disabled={opening} onClick={add}>+ Thêm khoản thu khác</button>}
+        </div>
       </header>
       {openForm && (
         <ApartmentFeeForm
@@ -94,7 +92,6 @@ export default function ApartmentFeeList({ isAdmin = false }) {
           defaultApartmentId={apartmentFilter}
           canEdit={isAdmin}
           apartments={openForm.apartments}
-          fees={openForm.fees}
           onSubmit={save}
           onCancel={() => setForm(null)}
         />
@@ -169,7 +166,7 @@ export default function ApartmentFeeList({ isAdmin = false }) {
                           Chi tiết
                         </button>
                         {charge.paymentStatus !== "PAID" && (
-                          <Link className="btn btn-primary btn-sm fee-pay-link" to={feeCollectionPath(charge)}>Thanh toán</Link>
+                          <Link className="btn btn-primary btn-sm fee-pay-link" to={charge.feeCode === "DONATION" ? `/payments/funds?feeId=${charge.feeId}` : feeCollectionPath(charge)}>Thanh toán</Link>
                         )}
                       </div>
                     </td>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import useRemote from "../../payment/hooks/useRemote";
 import FeeForm from "../components/FeeForm";
 import { categories, calculations, feeStatuses, feeUnitPrices, period, date, errorText } from "../feeUi";
@@ -42,11 +43,10 @@ export default function FeeList({ isAdmin = false }) {
     <section className="surface fee-page">
       <header className="surface-heading fee-heading">
         <h3>Danh sách loại phí</h3>
-        {isAdmin && (
-          <button type="button" className="btn btn-primary" aria-haspopup="dialog" onClick={() => setShowForm(true)}>
-            + Tạo loại phí
-          </button>
-        )}
+        <div className="fee-actions">
+          <Link className="btn btn-secondary" to="/payments/funds">Thu quỹ</Link>
+          {isAdmin && <button type="button" className="btn btn-primary" aria-haspopup="dialog" onClick={() => setShowForm(true)}>+ Tạo loại phí</button>}
+        </div>
       </header>
       {isAdmin && showForm && <FeeForm onSubmit={save} onCancel={() => setShowForm(false)} />}
       {(error || loadError) && <p className="state-box fee-error" role="alert">{error || loadError}</p>}

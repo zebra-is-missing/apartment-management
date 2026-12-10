@@ -103,6 +103,9 @@ public Payment confirmPayment(
                );
            }
 
+           if (apartmentFeeRepository.countDonationFee(apartmentFee.getFeeId()) > 0) {
+               throw new IllegalArgumentException("Vui lòng ghi nhận quỹ này tại màn Thu quỹ.");
+           }
            if (!"UNPAID".equals(apartmentFee.getPaymentStatus())) {
     throw new IllegalArgumentException(
         "Apartment fee with id " + apartmentFeeId + " is not unpaid."

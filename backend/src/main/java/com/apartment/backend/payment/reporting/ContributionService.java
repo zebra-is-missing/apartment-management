@@ -38,9 +38,10 @@ public class ContributionService {
         for (ApartmentFee obligation : obligations) {
             if (!request.apartmentId().equals(obligation.getApartmentId())) throw new IllegalArgumentException("Các khoản phải thuộc cùng một căn hộ.");
             if (!"UNPAID".equals(obligation.getPaymentStatus())) throw new IllegalArgumentException("Khoản này đã được ghi nhận. Vui lòng tra cứu phiếu thu.");
-            List<Map<String, Object>> types = jdbc.queryForList("SELECT fee_name, fee_category FROM fees WHERE fee_id = :id", Map.of("id", obligation.getFeeId()));
+            List<Map<String, Object>> types = jdbc.queryForList("SELECT fee_name, fee_category, fee_code FROM fees WHERE fee_id = :id", Map.of("id", obligation.getFeeId()));
             if (types.isEmpty()) throw new IllegalArgumentException("Không tìm thấy loại phí.");
             Map<String, Object> type = types.get(0);
+            if ("DONATION".equals(type.get("fee_code"))) throw new IllegalArgumentException("Vui lòng ghi nhận quỹ này tại màn Thu quỹ.");
             FeeGroup group = FeeGroup.classify((String) type.get("fee_category"), (String) type.get("fee_name"));
             if (FeePolicy.resolve(group, (String) type.get("fee_category")) != FeePolicy.VOLUNTARY) throw new IllegalArgumentException("Chỉ ghi nhận số tiền tùy chọn cho khoản tự nguyện.");
             BigDecimal amount = amounts.get(obligation.getApartmentFeeId());
