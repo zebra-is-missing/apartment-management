@@ -35,6 +35,28 @@ public final class ResidentDtos {
     ) {
     }
 
+    public enum ResidenceEventType {
+        BIRTH, DEATH, MOVE_IN, MOVE_OUT, HOUSEHOLD_SPLIT
+    }
+
+    public record ResidenceEventRequest(
+            ResidenceEventType type,
+            LocalDate date,
+            Long apartmentId,
+            Boolean isHeadOfHousehold,
+            String relationshipToHead
+    ) {
+    }
+
+    public record ResidenceEvent(
+            ResidenceEventType type,
+            LocalDate date,
+            Long linkId,
+            Long apartmentId,
+            String apartmentNumber
+    ) {
+    }
+
     public record ResidentResponse(
             Long id,
             String fullName,

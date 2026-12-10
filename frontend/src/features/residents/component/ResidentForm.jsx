@@ -4,6 +4,7 @@ export default function ResidentForm({
                                          apartments = [],
                                          editingId,
                                          submitting,
+                                         error,
                                          onChange,
                                          onSubmit,
                                          onClose,
@@ -34,6 +35,7 @@ export default function ResidentForm({
                         onClick={onClose}
                         aria-label="Đóng"
                     >
+                        {error && <div className="alert alert-error" role="alert">{error}</div>}
                         ×
                     </button>
                 </div>
@@ -108,7 +110,7 @@ export default function ResidentForm({
                                 value={form.apartmentId}
                                 onChange={onChange}
                             >
-                                <option value="">-- Chưa gán căn hộ --</option>
+                                <option value="">{editingId !== null ? "Không cập nhật căn hộ" : "Chưa gán căn hộ"}</option>
                                 {apartments.map((apt) => (
                                     <option key={apt.id} value={apt.id}>
                                         Phòng {apt.apartmentNumber} (Tầng {apt.floor})
