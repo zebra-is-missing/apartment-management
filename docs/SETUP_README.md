@@ -58,6 +58,8 @@ spring.jpa.hibernate.ddl-auto=validate
 
 Set `DB_PASSWORD` in the backend terminal (prefer secure input) and run `./gradlew.bat bootRun`. Run Frontend with `npm.cmd run dev` from `frontend`.
 
+Với cơ sở dữ liệu đã tạo trước khi có lịch sử biến động cư trú, hãy chạy một lần `database/migrations/20261210_residence_history.sql` trên cơ sở dữ liệu hiện tại trước khi khởi động backend mới. Dữ liệu cài mới từ `database/schema.sql` đã có các cột này.
+
 **Do not use `docker compose down -v` unless you intend to delete all MySQL data stored in the project volume.**
 
 ### Cấp quyền Ban quản trị lần đầu

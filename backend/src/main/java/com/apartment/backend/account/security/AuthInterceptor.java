@@ -67,7 +67,8 @@ public class AuthInterceptor implements HandlerInterceptor {
                     || "/api/auth/me/admin-setup".equals(path);
         }
         if (HttpMethod.GET.matches(method) || HttpMethod.HEAD.matches(method)) {
-            return !path.startsWith("/api/residents/") || !path.contains("/declarations");
+            return !path.startsWith("/api/residents/")
+                    || (!path.contains("/declarations") && !path.contains("/residence-events"));
         }
         if (HttpMethod.POST.matches(method)) {
             return "/api/payments".equals(path)
