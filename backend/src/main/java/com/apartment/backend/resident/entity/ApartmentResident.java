@@ -32,9 +32,6 @@ public class ApartmentResident {
     @Column(name = "move_out_date")
     private LocalDate moveOutDate;
 
-    @Column(name = "household_split", nullable = false)
-    private boolean householdSplit;
-
     public ApartmentResident() {
     }
 
@@ -88,13 +85,5 @@ public class ApartmentResident {
 
     public void setMoveOutDate(LocalDate moveOutDate) {
         this.moveOutDate = moveOutDate;
-    }
-
-    public boolean isHouseholdSplit() {
-        return householdSplit;
-    }
-
-    public void setHouseholdSplit(boolean householdSplit) {
-        this.householdSplit = householdSplit;
     }
 }

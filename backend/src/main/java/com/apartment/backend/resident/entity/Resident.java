@@ -19,9 +19,6 @@ public class Resident {
     @Column(name = "date_of_birth")
     private LocalDate dateOfBirth;
 
-    @Column(name = "date_of_death")
-    private LocalDate dateOfDeath;
-
     @Column(name = "gender", length = 10)
     private String gender;
 
@@ -55,14 +52,6 @@ public class Resident {
 
     public void setDateOfBirth(LocalDate dateOfBirth) {
         this.dateOfBirth = dateOfBirth;
-    }
-
-    public LocalDate getDateOfDeath() {
-        return dateOfDeath;
-    }
-
-    public void setDateOfDeath(LocalDate dateOfDeath) {
-        this.dateOfDeath = dateOfDeath;
     }
 
     public String getGender() {

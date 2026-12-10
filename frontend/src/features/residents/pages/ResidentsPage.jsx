@@ -172,12 +172,6 @@ function ResidentDirectory({ isAdmin }) {
         const { name, value, type, checked } = e.target;
         setForm((prev) => ({
             ...prev,
-            ...(name === "apartmentId" && value !== prev.apartmentId ? {
-                isHeadOfHousehold: false,
-                relationshipToHead: "",
-                moveInDate: "",
-                moveOutDate: "",
-            } : {}),
             [name]: type === "checkbox" ? checked : value,
         }));
     }
@@ -197,14 +191,6 @@ function ResidentDirectory({ isAdmin }) {
             moveInDate: form.moveInDate || null,
             moveOutDate: form.moveOutDate || null,
         };
-
-        const original = residents.find((resident) => resident.id === editingId);
-        if (original && payload.apartmentId === original.apartmentId
-            && payload.moveInDate === original.moveInDate && payload.moveOutDate === original.moveOutDate
-            && payload.isHeadOfHousehold === original.isHeadOfHousehold
-            && payload.relationshipToHead === (original.relationshipToHead || null)) {
-            payload.apartmentId = null;
-        }
 
         if (!payload.fullName) {
             setError("Vui lòng nhập họ và tên cư dân.");
@@ -316,10 +302,18 @@ function ResidentDirectory({ isAdmin }) {
                 />
             </div>
 
-            {error && !formOpen && (
+            {error && (
                 <div className="alert alert-error" role="alert">
                     <span>{error}</span>
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={loadResidents}>Thử lại</button>
+                    {!formOpen && (
+                        <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={loadResidents}
+                        >
+                            Thử lại
+                        </button>
+                    )}
                 </div>
             )}
 
@@ -362,8 +356,6 @@ function ResidentDirectory({ isAdmin }) {
                         <option value="">Tất cả trạng thái</option>
                         <option value="RESIDING">Đang cư trú</option>
                         <option value="MOVED_OUT">Đã chuyển đi</option>
-                        <option value="SCHEDULED">Sắp vào ở</option>
-                        <option value="DECEASED">Đã mất</option>
                         <option value="UNASSIGNED">Chưa gán căn hộ</option>
                     </select>
 
@@ -395,7 +387,6 @@ function ResidentDirectory({ isAdmin }) {
                 apartments={apartments}
                 editingId={editingId}
                 submitting={submitting}
-                error={error}
                 onChange={handleChange}
                 onSubmit={handleSubmit}
                 onClose={closeForm}

@@ -287,23 +287,6 @@ class RoleAuthorizationWebTest {
     }
 
     @Test
-    void residenceEventsRequireAdminForReadingAndRecording() throws Exception {
-        String path = "/api/residents/6/residence-events";
-        String birth = "{\"type\":\"BIRTH\",\"date\":\"2020-01-01\"}";
-
-        mockMvc.perform(get(path).header("Authorization", "Bearer " + collectorToken))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(post(path).header("Authorization", "Bearer " + collectorToken)
-                        .contentType(MediaType.APPLICATION_JSON).content(birth))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(get(path).header("Authorization", "Bearer " + adminToken))
-                .andExpect(status().isOk());
-        mockMvc.perform(post(path).header("Authorization", "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON).content(birth))
-                .andExpect(status().isOk());
-    }
-
-    @Test
     void adminCanPerformAllMutations() throws Exception {
         Apartment apt = new Apartment();
         apt.setApartmentNumber("A101");

@@ -2,8 +2,6 @@ package com.apartment.backend.resident.controller;
 
 import com.apartment.backend.resident.dto.ResidentDtos.ApiError;
 import com.apartment.backend.resident.dto.ResidentDtos.ApiMessage;
-import com.apartment.backend.resident.dto.ResidentDtos.ResidenceEvent;
-import com.apartment.backend.resident.dto.ResidentDtos.ResidenceEventRequest;
 import com.apartment.backend.resident.dto.ResidentDtos.ResidentRequest;
 import com.apartment.backend.resident.dto.ResidentDtos.ResidentResponse;
 import com.apartment.backend.resident.service.ResidentService;
@@ -36,16 +34,6 @@ public class ResidentController {
         return residentService.getResidentById(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
-    }
-
-    @GetMapping("/{id}/residence-events")
-    public List<ResidenceEvent> getResidenceEvents(@PathVariable Long id) {
-        return residentService.getResidenceEvents(id);
-    }
-
-    @PostMapping("/{id}/residence-events")
-    public List<ResidenceEvent> recordResidenceEvent(@PathVariable Long id, @RequestBody ResidenceEventRequest request) {
-        return residentService.recordResidenceEvent(id, request);
     }
 
     @PostMapping

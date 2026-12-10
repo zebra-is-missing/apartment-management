@@ -6,8 +6,6 @@ import PaymentIcon from "../../payment/components/PaymentIcon";
 const STATUS_LABELS = {
     RESIDING: { text: "Đang cư trú", className: "badge-success" },
     MOVED_OUT: { text: "Đã chuyển đi", className: "badge-warning" },
-    SCHEDULED: { text: "Sắp vào ở", className: "badge-neutral" },
-    DECEASED: { text: "Đã mất", className: "badge-neutral" },
     UNASSIGNED: { text: "Chưa gán căn hộ", className: "badge-neutral" },
 };
 
