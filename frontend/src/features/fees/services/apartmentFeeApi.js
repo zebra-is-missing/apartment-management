@@ -24,3 +24,10 @@ export const deleteApartmentFee = async (id) =>
 
 export const getFeeApartments = async (options) =>
   axiosClient.get(`${API_URL}/apartments`, options);
+export const getFeesByFeeId = async (feeId, options) =>
+    axiosClient.get(`${API_URL}/fee/${feeId}`, options);
+
+export const bulkUpdateUtilityFees = async (data) =>
+    axiosClient.put(`${API_URL}/bulk`, data, {
+        timeout: 30000,
+    });

@@ -129,4 +129,116 @@ public class ApartmentFeeService {
                 c.getAreaSnapshot(), c.getMotorbikeSnapshot(), c.getCarSnapshot(),
                 provider(f.getFeeCode()) && !Set.of("PAID", "PARTIAL").contains(c.getPaymentStatus()));
     }
+
+@Transactional(readOnly = true)
+public List<ApartmentFeeResponse> getFeesByFeeId(Long feeId) {
+
+    Fee fee = fees.findById(feeId)
+            .orElseThrow(() -> missing("Không tìm thấy loại phí"));
+
+    if (!provider(fee.getFeeCode())) {
+        throw bad("Chỉ áp dụng cho phí điện, nước và internet");
+    }
+
+    return responses(charges.findByFeeId(feeId));
+}
+@Transactional
+public int bulkUpdateUtilityFees(BulkUtilityFeeRequest request) {
+
+    // 1. Kiểm tra dữ liệu đầu vào
+    if (request == null
+            || request.feeId() == null
+            || request.items() == null
+            || request.items().isEmpty()) {
+        throw bad("Danh sách khoản thu không hợp lệ");
+    }
+
+    // 2. Kiểm tra loại phí
+    Fee fee = fees.findById(request.feeId())
+            .orElseThrow(() -> missing("Không tìm thấy loại phí"));
+
+    if (!provider(fee.getFeeCode())) {
+        throw bad("Chỉ được nhập hàng loạt phí điện, nước và internet");
+    }
+
+    // 3. Kiểm tra ID bị trùng
+    Set<Long> ids = new HashSet<>();
+
+    for (BulkUtilityFeeRequest.Item item : request.items()) {
+
+        if (item == null || item.apartmentFeeId() == null) {
+            throw bad("ID khoản thu không hợp lệ");
+        }
+
+        if (!ids.add(item.apartmentFeeId())) {
+            throw bad("Khoản thu bị trùng: " + item.apartmentFeeId());
+        }
+
+        money(item.amountDue(), false);
+    }
+
+    // 4. Lấy và khóa các khoản thu cần cập nhật
+    List<ApartmentFee> lockedCharges =
+            charges.findAllByIdsForUpdate(new ArrayList<>(ids));
+
+    if (lockedCharges.size() != ids.size()) {
+        throw missing("Một hoặc nhiều khoản thu không tồn tại");
+    }
+
+    Map<Long, ApartmentFee> chargeMap = lockedCharges.stream()
+            .collect(Collectors.toMap(
+                    ApartmentFee::getApartmentFeeId,
+                    Function.identity()
+            ));
+
+    // 5. Kiểm tra và cập nhật số tiền
+    for (BulkUtilityFeeRequest.Item item : request.items()) {
+
+        ApartmentFee charge = chargeMap.get(item.apartmentFeeId());
+
+        // Khoản thu phải thuộc đúng loại phí
+        if (!Objects.equals(charge.getFeeId(), request.feeId())) {
+            throw bad("Khoản thu không thuộc loại phí đang nhập");
+        }
+
+        // Không sửa khoản đã phát sinh thanh toán
+        if ("PAID".equals(charge.getPaymentStatus())
+                || "PARTIAL".equals(charge.getPaymentStatus())) {
+
+            throw conflict(
+                    "Không thể sửa khoản thu #"
+                    + charge.getApartmentFeeId()
+                    + " vì đã phát sinh thanh toán"
+            );
+        }
+
+        // Kiểm tra dữ liệu có bị người khác thay đổi không
+        if (!sameAmount(
+                charge.getAmountDue(),
+                item.expectedAmount())) {
+
+            throw conflict(
+                    "Khoản thu #" + charge.getApartmentFeeId()
+                    + " đã thay đổi. Vui lòng tải lại dữ liệu."
+            );
+        }
+
+        charge.setAmountDue(
+                money(item.amountDue(), false)
+        );
+    }
+
+    // 6. Lưu toàn bộ thay đổi
+    charges.saveAll(lockedCharges);
+
+    return lockedCharges.size();
+}
+private boolean sameAmount(BigDecimal a, BigDecimal b) {
+
+    if (a == null || b == null) {
+        return a == null && b == null;
+    }
+
+    return a.compareTo(b) == 0;
+}
 }

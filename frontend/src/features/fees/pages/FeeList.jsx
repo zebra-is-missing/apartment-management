@@ -5,15 +5,26 @@ import FeeForm from "../components/FeeForm";
 import { categories, calculations, feeStatuses, feeUnitPrices, period, date, errorText } from "../feeUi";
 import { closeFee, createFee, getAllFees } from "../services/feeApi";
 import "../fees.css";
+import BulkUtilityFeeForm from "../components/BulkUtilityFeeForm";
+
+import {
+  getFeesByFeeId
+} from "../services/apartmentFeeApi";
 
 const loadFees = (_, options) => getAllFees(options);
-
+const utilityCodes = [
+  "ELECTRICITY",
+  "WATER",
+  "INTERNET",
+];
 export default function FeeList({ isAdmin = false }) {
   const { data: fees = [], loading, error: loadError, reload } = useRemote(loadFees);
   const [showForm, setShowForm] = useState(false);
   const [closing, setClosing] = useState(null);
   const [error, setError] = useState("");
-
+  const [bulkForm, setBulkForm] = useState(null);
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [success, setSuccess] = useState("");
   useEffect(() => {
     const timer = setInterval(reload, 60000);
     return () => clearInterval(timer);
@@ -38,7 +49,35 @@ export default function FeeList({ isAdmin = false }) {
       setClosing(null);
     }
   }
+  async function openBulkForm(fee) {
+    setBulkLoading(true);
+    setError("");
+    setSuccess("");
 
+    try {
+      const rows = await getFeesByFeeId(fee.feeId);
+
+      setBulkForm({
+        fee,
+        rows,
+      });
+
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBulkLoading(false);
+    }
+  }
+
+  function handleBulkSaved(result) {
+    setBulkForm(null);
+
+    setSuccess(
+      `Đã cập nhật thành công ${result.updatedCount} khoản thu.`
+    );
+
+    reload();
+  }
   return (
     <section className="surface fee-page">
       <header className="surface-heading fee-heading">
@@ -49,6 +88,21 @@ export default function FeeList({ isAdmin = false }) {
         </div>
       </header>
       {isAdmin && showForm && <FeeForm onSubmit={save} onCancel={() => setShowForm(false)} />}
+      {isAdmin && bulkForm && (
+        <BulkUtilityFeeForm
+          key={bulkForm.fee.feeId}
+          fee={bulkForm.fee}
+          rows={bulkForm.rows}
+          onSaved={handleBulkSaved}
+          onCancel={() => setBulkForm(null)}
+        />
+      )}
+
+      {success && (
+        <p className="state-box" role="status">
+          {success}
+        </p>
+      )}
       {(error || loadError) && <p className="state-box fee-error" role="alert">{error || loadError}</p>}
       {loading && <p className="state-box" role="status">Đang tải danh sách loại phí…</p>}
       {!loading && !loadError && (
@@ -81,14 +135,40 @@ export default function FeeList({ isAdmin = false }) {
                       <td>
                         <span className={`fee-status ${fee.status}`}>{statusLabel}</span>
                       </td>
-                      {isAdmin && <td>
-                        {canClose && (
-                          <button type="button" className="btn btn-danger btn-sm"
-                            disabled={closing !== null} onClick={() => close(fee)}>
-                            {closing === fee.feeId ? "Đang xử lý…" : "Đóng đợt thu"}
-                          </button>
-                        )}
-                      </td>}
+                      {isAdmin && (
+                        <td>
+                          <div className="fee-actions fee-row-actions">
+
+                            {utilityCodes.includes(fee.feeCode) && (
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                aria-haspopup="dialog"
+                                disabled={bulkLoading || closing !== null}
+                                onClick={() => openBulkForm(fee)}
+                              >
+                                {bulkLoading
+                                  ? "Đang tải..."
+                                  : "Nhập hóa đơn"}
+                              </button>
+                            )}
+
+                            {canClose && (
+                              <button
+                                type="button"
+                                className="btn btn-danger btn-sm"
+                                disabled={closing !== null || bulkLoading}
+                                onClick={() => close(fee)}
+                              >
+                                {closing === fee.feeId
+                                  ? "Đang xử lý…"
+                                  : "Đóng đợt thu"}
+                              </button>
+                            )}
+
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
