@@ -42,7 +42,7 @@ public class GlobalExceptionHandler {
         for (FieldError fieldError : ex.getBindingResult().getFieldErrors()) {
             validationErrors.put(fieldError.getField(), fieldError.getDefaultMessage());
         }
-        return buildErrorResponse(HttpStatus.BAD_REQUEST, "Validation failed", request, validationErrors);
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ.", request, validationErrors);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
@@ -57,7 +57,7 @@ public class GlobalExceptionHandler {
                     : "unknown";
             validationErrors.put(propertyPath, violation.getMessage());
         });
-        return buildErrorResponse(HttpStatus.BAD_REQUEST, "Validation failed", request, validationErrors);
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ.", request, validationErrors);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -67,7 +67,7 @@ public class GlobalExceptionHandler {
     ) {
         return buildErrorResponse(
                 HttpStatus.BAD_REQUEST,
-                "Request body is invalid or malformed.",
+                "Dữ liệu gửi lên không hợp lệ.",
                 request,
                 null
         );
@@ -88,7 +88,7 @@ public class GlobalExceptionHandler {
     ) {
         return buildErrorResponse(
                 HttpStatus.CONFLICT,
-                "Data conflict occurred.",
+                "Dữ liệu trùng hoặc vi phạm ràng buộc.",
                 request,
                 null
         );
@@ -113,7 +113,7 @@ public class GlobalExceptionHandler {
         log.error("Unhandled exception while processing request: {}", request.getRequestURI(), ex);
         return buildErrorResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR,
-                "Internal server error",
+                "Lỗi hệ thống. Vui lòng thử lại.",
                 request,
                 null
         );

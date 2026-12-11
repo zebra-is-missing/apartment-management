@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import useRemote from "../../payment/hooks/useRemote";
 import FeeForm from "../components/FeeForm";
 import { categories, calculations, feeStatuses, feeUnitPrices, period, date, errorText } from "../feeUi";
-import { closeFee, createFee, getAllFees } from "../services/feeApi";
+import { closeFee, createFee, getAllFees, extendFund } from "../services/feeApi";
 import "../fees.css";
 import BulkUtilityFeeForm from "../components/BulkUtilityFeeForm";
 
@@ -18,7 +18,7 @@ const utilityCodes = [
   "INTERNET",
 ];
 export default function FeeList({ isAdmin = false }) {
-  const { data: fees = [], loading, error: loadError, reload } = useRemote(loadFees);
+  const { data: fees = [], loading, refreshing, error: loadError, reload } = useRemote(loadFees);
   const [showForm, setShowForm] = useState(false);
   const [closing, setClosing] = useState(null);
   const [error, setError] = useState("");
@@ -37,7 +37,8 @@ export default function FeeList({ isAdmin = false }) {
   }
 
   async function close(fee) {
-    if (!window.confirm(`Đóng đợt thu "${fee.feeName}"? Các khoản thu đã tạo vẫn được giữ nguyên.`)) return;
+    const prompt = fee.feeCode === "DONATION" ? `Đóng quỹ "${fee.feeName}"? Không nhận đóng góp mới.` : `Ngừng mở đợt "${fee.feeName}"? Các khoản nợ đã lập vẫn phải thanh toán.`;
+    if (!window.confirm(prompt)) return;
     setClosing(fee.feeId);
     setError("");
     try {
@@ -48,6 +49,14 @@ export default function FeeList({ isAdmin = false }) {
     } finally {
       setClosing(null);
     }
+  }
+  async function extend(fee) {
+    const until = window.prompt(`Gia hạn quỹ "${fee.feeName}". Nhập ngày kết thúc mới (YYYY-MM-DD):`, fee.openUntil || "");
+    if (!until) return;
+    setClosing(fee.feeId); setError("");
+    try { await extendFund(fee.feeId, until); reload(); }
+    catch (err) { setError(errorText(err)); }
+    finally { setClosing(null); }
   }
   async function openBulkForm(fee) {
     setBulkLoading(true);
@@ -105,7 +114,8 @@ export default function FeeList({ isAdmin = false }) {
       )}
       {(error || loadError) && <p className="state-box fee-error" role="alert">{error || loadError}</p>}
       {loading && <p className="state-box" role="status">Đang tải danh sách loại phí…</p>}
-      {!loading && !loadError && (
+      {refreshing && <p role="status">Đang cập nhật danh sách…</p>}
+      {!loading && (!loadError || fees.length > 0) && (
         fees.length === 0 ? <p className="state-box">Chưa có loại phí nào.</p> : (
           <div className="table-responsive">
             <table className="data-table fee-table">
@@ -153,6 +163,9 @@ export default function FeeList({ isAdmin = false }) {
                               </button>
                             )}
 
+                            {fee.feeCode === "DONATION" && (
+                              <button type="button" className="btn btn-secondary btn-sm" disabled={closing !== null || bulkLoading} onClick={() => extend(fee)}>Gia hạn quỹ</button>
+                            )}
                             {canClose && (
                               <button
                                 type="button"
@@ -162,7 +175,7 @@ export default function FeeList({ isAdmin = false }) {
                               >
                                 {closing === fee.feeId
                                   ? "Đang xử lý…"
-                                  : "Đóng đợt thu"}
+                                  : fee.feeCode === "DONATION" ? "Đóng quỹ" : "Ngừng mở đợt"}
                               </button>
                             )}
 

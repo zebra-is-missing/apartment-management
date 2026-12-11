@@ -10,19 +10,18 @@ import java.util.List;
 
 public class ConfirmPaymentRequest {
 
-    @NotNull(message = "apartmentId must not be null.")
-    @Positive(message = "apartmentId must be greater than 0.")
+    @NotNull(message = "Vui lòng chọn căn hộ.")
+    @Positive(message = "Mã căn hộ phải lớn hơn 0.")
     private Long apartmentId;
 
-    @NotEmpty(message = "apartmentFeeIds must not be empty.")
+    @NotEmpty(message = "Vui lòng chọn ít nhất một khoản thu.")
     @Valid
-    private List<@NotNull(message = "apartmentFeeIds entries must not be null.") @Positive(message = "apartmentFeeIds entries must be greater than 0.") Long> apartmentFeeIds;
+    private List<@NotNull(message = "Mã khoản thu không được để trống.") @Positive(message = "Mã khoản thu phải lớn hơn 0.") Long> apartmentFeeIds;
 
-    @NotNull(message = "paymentMethod must not be null.")
+    @NotNull(message = "Vui lòng chọn phương thức thanh toán.")
     private Payment.PaymentMethod paymentMethod;
 
-    @NotNull(message = "receivedBy must not be null.")
-    @Positive(message = "receivedBy must be greater than 0.")
+    // Legacy clients may send this field; controllers never use it as identity.
     private Long receivedBy;
 
     public ConfirmPaymentRequest() {

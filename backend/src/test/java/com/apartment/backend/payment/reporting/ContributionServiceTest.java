@@ -22,18 +22,21 @@ class ContributionServiceTest {
         ApartmentFee fee = new ApartmentFee(); fee.setApartmentFeeId(1003L); fee.setApartmentId(131L); fee.setFeeId(783L);
         fee.setAmountDue(new BigDecimal("50000")); fee.setPaymentStatus("UNPAID");
         when(fees.findAllByIdsForUpdate(List.of(1003L))).thenReturn(List.of(fee));
-        when(jdbc.queryForList(anyString(), anyMap())).thenReturn(List.of(new HashMap<>(Map.of("fee_name", "Quỹ vì người nghèo", "fee_category", "VOLUNTARY"))));
+        when(jdbc.queryForList(anyString(), anyMap())).thenReturn(List.of(new HashMap<>(Map.of("fee_id", 783L, "fee_name", "Quỹ vì người nghèo", "fee_category", "VOLUNTARY"))));
         when(payments.save(any(Payment.class))).thenAnswer(call -> { Payment p = call.getArgument(0); p.setPaymentId(2003L); return p; });
-        ContributionService service = new ContributionService(fees, payments, details, jdbc);
-        Map<String,Object> result = service.record(new ContributionRequest(131L, 66L, Payment.PaymentMethod.CASH, List.of(new ContributionRequest.Item(1003L, new BigDecimal("123456.50")))));
+        ContributionService service = new ContributionService(fees, payments, details, jdbc, java.time.Clock.systemUTC());
+        Map<String,Object> result = service.record(new ContributionRequest(131L, 999L, Payment.PaymentMethod.CASH, List.of(new ContributionRequest.Item(1003L, new BigDecimal("123456.50")))), 66L);
         assertEquals(new BigDecimal("123456.50"), result.get("totalAmount"));
+        ArgumentCaptor<Payment> paymentCaptor = ArgumentCaptor.forClass(Payment.class);
+        verify(payments).save(paymentCaptor.capture());
+        assertEquals(66L, paymentCaptor.getValue().getReceivedBy());
         ArgumentCaptor<PaymentDetail> captured = ArgumentCaptor.forClass(PaymentDetail.class);
         verify(details).save(captured.capture());
         assertEquals(new BigDecimal("123456.50"), captured.getValue().getAmountPaid());
         assertEquals(new BigDecimal("50000"), fee.getAmountDue());
         assertEquals("PAID", fee.getPaymentStatus());
         // A second submission cannot create another receipt for the same obligation.
-        assertThrows(IllegalArgumentException.class, () -> service.record(new ContributionRequest(131L, 66L, Payment.PaymentMethod.CASH, List.of(new ContributionRequest.Item(1003L, new BigDecimal("123456.50"))))));
+        assertThrows(IllegalArgumentException.class, () -> service.record(new ContributionRequest(131L, 999L, Payment.PaymentMethod.CASH, List.of(new ContributionRequest.Item(1003L, new BigDecimal("123456.50")))), 66L));
         verify(payments, times(1)).save(any(Payment.class));
     }
 
@@ -45,6 +48,13 @@ class ContributionServiceTest {
         assertEquals(BigDecimal.ZERO, row.get("outstandingAmount")); assertEquals(false, row.get("overdue"));
         row.put("paymentStatus", "UNPAID"); row.put("amountPaid", null); PaymentWorkspaceService.enrich(row);
         assertEquals(BigDecimal.ZERO, row.get("outstandingAmount")); assertEquals(false, row.get("overdue"));
+    }
+
+    @Test void codeWinsOverDisplayNameAndOtherIsMandatory() {
+        assertEquals(FeeGroup.WATER, FeeGroup.classify("WATER", "MANDATORY", "Tên tùy ý"));
+        assertEquals(FeeGroup.OTHER, FeeGroup.classify("OTHER", "MANDATORY", "Phí điện bổ sung"));
+        assertEquals(FeePolicy.MANDATORY, FeePolicy.resolve(FeeGroup.OTHER, "OTHER"));
+        assertEquals(FeeGroup.CONTRIBUTION, FeeGroup.classify("DONATION", "VOLUNTARY", "Tên tùy ý"));
     }
 
     @Test void assignmentMandatoryNamesCannotBeMadeVoluntaryByLegacyCategoryMismatch() {

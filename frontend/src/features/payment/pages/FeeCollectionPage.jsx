@@ -4,7 +4,6 @@ import { PaymentTabs } from '../components/DashboardUI'
 import PaymentIcon from '../components/PaymentIcon'
 import { readableLabel } from '../utils/labels'
 import { useMemo, useRef, useState } from 'react'
-import { isAdminRole } from '../../account/utils/roles'
 import { paymentApi } from '../api/paymentApi'
 import { workspaceApi } from '../api/workspaceApi'
 import useRemote from '../hooks/useRemote'
@@ -52,12 +51,9 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
     const [page, setPage] = useState(0)
     const [selected, setSelected] = useState(targetIds)
     const [amounts, setAmounts] = useState({})
-    const [collector, setCollector] = useState('')
     const [method, setMethod] = useState('CASH')
-    const isAdmin = isAdminRole(account?.role)
-    const collectorsList = catalog.data?.collectors ?? []
-    const accountInCollectors = !!account?.id && collectorsList.some(c => String(c.id) === String(account.id))
-    const effectiveCollector = (!isAdmin && accountInCollectors) ? String(account.id) : (collector || (accountInCollectors ? String(account.id) : ''))
+    const effectiveCollector = account?.id ? String(account.id) : ''
+    const collectorLabel = account?.fullName || account?.username || effectiveCollector
     const [submitting, setSubmitting] = useState(false)
     const [pending, setPending] = useState(readPendingPayment)
     const [pendingStatus, setPendingStatus] = useState('')
@@ -104,9 +100,14 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
     }
     const execute = async (snapshot, retry = false) => {
         if (lock.current) return
+        if (Number(snapshot.payload.receivedBy) !== Number(account?.id)) {
+            setMessage({ error: 'Phiếu đang chờ thuộc tài khoản khác. Hãy đăng nhập đúng tài khoản để gửi lại.' }); return
+        }
         lock.current = true; setSubmitting(true); setMessage({}); setStoredPending(snapshot)
         try {
-            const receipt = snapshot.voluntary ? await workspaceApi.contribute(snapshot.payload) : await paymentApi.confirmPayment(snapshot.payload)
+            const payload = { ...snapshot.payload }
+            delete payload.receivedBy // identity lives in the authenticated session, not the HTTP body
+            const receipt = snapshot.voluntary ? await workspaceApi.contribute(payload) : await paymentApi.confirmPayment(payload)
             setStoredPending(null); setPendingStatus('')
             setMessage({ success: `Đã ghi nhận phiếu thu #${receipt.paymentId} · ${formatCurrency(receipt.totalAmount)}.` })
             setSelected([]); setAmounts({}); setConfirming(false); records.reload(); window.dispatchEvent(new Event('payment-recorded'))
@@ -119,7 +120,7 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
     }
     const submit = async event => {
         event.preventDefault()
-        if (disabled || records.loading || !chosen.length) return
+        if (disabled || records.loading || records.refreshing || records.error || !chosen.length) return
         if (chosen.some(fee => !canCollect(fee) || !sameReceipt(fee, chosen[0]))) { setMessage({ error: 'Có khoản đã thay đổi. Hãy làm mới danh sách rồi chọn lại.' }); return }
         if (!effectiveCollector) { setMessage({ error: 'Vui lòng chọn người thu.' }); return }
         if (voluntary && chosen.some(fee => !(cents(amounts[fee.apartmentFeeId]) > 0))) { setMessage({ error: 'Nhập số tiền thực đóng lớn hơn 0, tối đa hai chữ số thập phân cho từng khoản. Không lập phiếu nếu hộ không tham gia.' }); return }
@@ -192,7 +193,7 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
                 <form className="checkout-form" onSubmit={submit}>
                     <div className="checkout-content" tabIndex={0} role="region" aria-label="Nội dung phiếu thu">
                         <div className="checkout-options">
-                            <SelectField label="Người thu" value={effectiveCollector} onChange={value => { setCollector(value); setConfirming(false) }} options={catalog.data?.collectors} all="Chọn người thu" disabled={disabled || (!isAdmin && accountInCollectors)} />
+                            <label className="workspace-field"><span>Người thu (tài khoản đăng nhập)</span><input readOnly value={collectorLabel} /></label>
                             <SelectField label="Phương thức" value={method} onChange={value => { setMethod(value); setConfirming(false) }} options={[{ id: 'CASH', label: 'Tiền mặt' }, { id: 'BANK_TRANSFER', label: 'Chuyển khoản' }]} all={null} disabled={disabled} />
                         </div>
                         <div className="selected-fee-list">{chosen.map(fee => (
@@ -212,7 +213,7 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
                         {confirming && <p className="checkout-confirmation" role="status">Xác nhận đã nhận {formatCurrency(total)} cho căn hộ {readableLabel(chosen[0].apartmentNumber)}?</p>}
                         <div className="checkout-actions">
                             <button type="button" className="btn btn-secondary btn-sm" disabled={disabled} onClick={() => { setSelected([]); setConfirming(false) }}>Bỏ chọn</button>
-                            <button type="submit" className="btn btn-primary btn-sm" disabled={disabled || records.loading || !effectiveCollector}>
+                            <button type="submit" className="btn btn-primary btn-sm" disabled={disabled || records.loading || records.refreshing || !!records.error || !effectiveCollector}>
                                 {submitting ? 'Đang ghi nhận…' : confirming ? 'Xác nhận đã nhận tiền' : 'Kiểm tra phiếu thu'}
                             </button>
                         </div>

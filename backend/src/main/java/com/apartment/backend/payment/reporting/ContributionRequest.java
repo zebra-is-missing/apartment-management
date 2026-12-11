@@ -8,7 +8,7 @@ import java.util.List;
 
 public record ContributionRequest(
         @NotNull @Positive Long apartmentId,
-        @NotNull @Positive Long receivedBy,
+        Long receivedBy, // Legacy payload field; ignored by the controller.
         @NotNull PaymentMethod paymentMethod,
         @NotEmpty @Size(max = 100) List<@NotNull @Valid Item> items) {
     public record Item(@NotNull @Positive Long apartmentFeeId,

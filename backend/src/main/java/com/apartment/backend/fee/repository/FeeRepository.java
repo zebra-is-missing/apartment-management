@@ -17,6 +17,7 @@ public interface FeeRepository extends JpaRepository<Fee, Long> {
 
     // Kiểm tra tên loại phí đã tồn tại chưa
     boolean existsByFeeNameIgnoreCase(String feeName);
+    java.util.Optional<Fee> findFirstByFeeCodeAndFeeNameIgnoreCaseOrderByFeeIdAsc(String feeCode, String feeName);
     boolean existsByFeeCodeAndFeePeriod(String feeCode, String feePeriod);
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)

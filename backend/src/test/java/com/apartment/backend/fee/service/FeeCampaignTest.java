@@ -27,23 +27,40 @@ class FeeCampaignTest {
         when(fees.save(any(Fee.class))).thenAnswer(i->{Fee f=i.getArgument(0);f.setFeeId(10L);return f;});
         when(apartments.findAll()).thenReturn(List.of(new FeeApartment(1L,"A101",new BigDecimal("80.00"),2,1),new FeeApartment(2L,"B201",new BigDecimal("65.50"),0,0)));
     }
-    FeeRequest monthly(String code,String price){return new FeeRequest(code,null,price==null?null:new BigDecimal(price),"2026-12",null,null,"Test");}
+    FeeRequest monthly(String code,String price){return new FeeRequest(code,null,price==null?null:new BigDecimal(price),java.time.YearMonth.from(FeeRules.today()).minusMonths(1).toString(),null,null,"Test");}
     @SuppressWarnings({"rawtypes","unchecked"}) List<ApartmentFee> generated(){
         ArgumentCaptor<Iterable<ApartmentFee>> cap=(ArgumentCaptor)ArgumentCaptor.forClass(Iterable.class);
         verify(charges).saveAll(cap.capture()); List<ApartmentFee> result=new ArrayList<>();cap.getValue().forEach(result::add);return result;
+    }
+    @Test void currentAndFuturePeriodsRejected(){
+        var now=java.time.YearMonth.from(FeeRules.today());
+        for(var period: List.of(now, now.plusMonths(1))) {
+            var ex=assertThrows(ResponseStatusException.class,()->service.createFee(new FeeRequest("WATER",null,null,period.toString(),null,null,"")));
+            assertEquals("Chưa đến kỳ mở khoản thu",ex.getReason());
+        }
+        verify(charges,never()).saveAll(any());
+    }
+    @Test void zeroUtilityCompletesAndCanBeCorrected(){
+        Fee fee=new Fee(); fee.setFeeCode("WATER"); fee.setFeeCategory("MANDATORY");
+        ApartmentFee charge=new ApartmentFee();
+        FeeRules.setUtilityAmount(charge, BigDecimal.ZERO);
+        assertEquals("PAID",charge.getPaymentStatus());
+        assertEquals("COMPLETED",FeeRules.status(fee,List.of(charge)));
+        FeeRules.setUtilityAmount(charge, BigDecimal.TEN);
+        assertEquals("UNPAID",charge.getPaymentStatus());
     }
     @Test void serviceFeeCreatesForAllApartments(){
         assertEquals("OPEN",service.createFee(monthly("SERVICE","10000")).status());
         var rows=generated();assertEquals(2,rows.size());
         assertEquals(0,new BigDecimal("800000").compareTo(rows.get(0).getAmountDue()));
         assertEquals(0,new BigDecimal("655000").compareTo(rows.get(1).getAmountDue()));
-        assertEquals("UNPAID",rows.get(0).getPaymentStatus());assertEquals(LocalDate.of(2027,1,31),rows.get(0).getDueDate());
+        assertEquals("UNPAID",rows.get(0).getPaymentStatus());assertEquals(java.time.YearMonth.from(FeeRules.today()).atEndOfMonth(),rows.get(0).getDueDate());
     }
     @Test void invalidPriceAndDuplicateAreRejected(){
         assertThrows(ResponseStatusException.class,()->service.createFee(monthly("SERVICE","2499")));
         assertThrows(ResponseStatusException.class,()->service.createFee(monthly("SERVICE","16501")));
         assertThrows(ResponseStatusException.class,()->service.createFee(monthly("MANAGEMENT","6999")));
-        when(fees.existsByFeeCodeAndFeePeriod("SERVICE","2026-12")).thenReturn(true);
+        when(fees.existsByFeeCodeAndFeePeriod("SERVICE",java.time.YearMonth.from(FeeRules.today()).minusMonths(1).toString())).thenReturn(true);
         assertThrows(ResponseStatusException.class,()->service.createFee(monthly("SERVICE","10000")));
         verify(charges,never()).saveAll(any());
     }
@@ -55,7 +72,7 @@ class FeeCampaignTest {
     @Test void completionAndOverdueAreDerived(){Fee f=new Fee();f.setFeeCategory("MANDATORY");ApartmentFee c=new ApartmentFee();c.setDueDate(FeeRules.today().minusDays(1));c.setAmountDue(BigDecimal.TEN);assertEquals("OVERDUE",FeeRules.paymentStatus(c));assertEquals("OPEN",FeeRules.status(f,List.of(c)));c.setPaymentStatus("PAID");assertEquals("COMPLETED",FeeRules.status(f,List.of(c)));}
     @Test void providerAmountCanBeSavedAndReadAgain(){
         Fee f=new Fee();f.setFeeId(10L);f.setFeeName("Phí điện");f.setFeeCode("ELECTRICITY");f.setFeeCategory("MANDATORY");f.setCalculationType("PROVIDER");
-        ApartmentFee c=new ApartmentFee();c.setApartmentFeeId(1L);c.setFeeId(10L);c.setApartmentId(1L);c.setFeePeriod("2026-12");
+        ApartmentFee c=new ApartmentFee();c.setApartmentFeeId(1L);c.setFeeId(10L);c.setApartmentId(1L);c.setFeePeriod(java.time.YearMonth.from(FeeRules.today()).minusMonths(1).toString());
         when(charges.findAllByIdsForUpdate(List.of(1L))).thenReturn(List.of(c));
         when(charges.findById(1L)).thenReturn(Optional.of(c));when(fees.findById(10L)).thenReturn(Optional.of(f));when(fees.findAll()).thenReturn(List.of(f));when(charges.save(c)).thenReturn(c);
         assertEquals(0,BigDecimal.valueOf(350000).compareTo(chargeService.updateApartmentFee(1L,new ApartmentFeeRequest(null,null,null,BigDecimal.valueOf(350000),null)).amountDue()));

@@ -77,6 +77,17 @@ INSERT INTO fees (fee_name,fee_category,calculation_type,unit_price,description)
 VALUES ('Quỹ vì người nghèo (mẫu)','VOLUNTARY','FIXED',0,'Đóng góp theo đợt, số tiền tùy tâm');
 SET @fund = LAST_INSERT_ID();
 
+-- Gán mã ổn định cho báo cáo; giữ lịch sử hai kỳ của cùng một loại phí mẫu.
+UPDATE fees SET fee_code='SERVICE',calculation_type='AREA' WHERE fee_id=@service;
+UPDATE fees SET fee_code='MANAGEMENT',calculation_type='AREA' WHERE fee_id=@management;
+UPDATE fees SET fee_code='PARKING',calculation_type='VEHICLE' WHERE fee_id IN (@motor,@car);
+UPDATE fees SET fee_code='ELECTRICITY',calculation_type='PROVIDER' WHERE fee_id=@power;
+UPDATE fees SET fee_code='WATER',calculation_type='PROVIDER' WHERE fee_id=@water;
+UPDATE fees SET fee_code='INTERNET',calculation_type='PROVIDER' WHERE fee_id=@internet;
+UPDATE fees SET fee_code='DONATION',calculation_type='DONATION',open_from=@month,open_until=LAST_DAY(@month) WHERE fee_id=@fund;
+UPDATE apartments SET motorbike_count=2 WHERE apartment_number='BM-0601';
+UPDATE apartments SET car_count=1 WHERE apartment_number='BM-1201';
+
 -- Hai kỳ phí diện tích của ba hộ đang ở. Hộ 0601 đã nộp kỳ trước.
 INSERT INTO apartment_fees (apartment_id,fee_id,fee_period,amount_due,due_date,payment_status)
 SELECT a.apartment_id,f.fee_id,DATE_FORMAT(k.period_start,'%Y-%m'),a.area*f.unit_price,

@@ -1,12 +1,10 @@
 package com.apartment.backend.payment.reporting;
 
-import com.apartment.backend.account.security.AuthPrincipal;
-import com.apartment.backend.account.security.AuthInterceptor;
+import com.apartment.backend.account.security.CurrentActor;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/payment-workspace/funds")
@@ -23,9 +21,6 @@ public class FundCollectionController {
     @ResponseStatus(HttpStatus.CREATED)
     public FundCollectionService.Result collect(@Valid @RequestBody FundCollectionRequest request,
                                                 HttpServletRequest http) {
-        if (!(http.getAttribute(AuthInterceptor.AUTH_PRINCIPAL_ATTR) instanceof AuthPrincipal principal)) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập.");
-        }
-        return service.collect(request, principal.userId());
+        return service.collect(request, CurrentActor.id(http));
     }
 }

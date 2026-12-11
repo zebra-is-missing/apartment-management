@@ -68,7 +68,7 @@ function FundLedger({ feeId, account, setParentBusy }) {
     // Search and status filters never hide an entered amount from the save total.
     const visible = rows.filter(row => `${row.apartmentNumber} ${row.headName ?? ''}`.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi'))
         && (!filter || (filter === 'PENDING' ? eligible(row) : row.status === filter)))
-    const disabled = saving || ledger.loading || !open
+    const disabled = saving || ledger.loading || ledger.refreshing || !!ledger.error || !open
 
     async function save(event) {
         event.preventDefault()

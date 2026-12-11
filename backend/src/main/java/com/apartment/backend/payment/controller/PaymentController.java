@@ -10,6 +10,8 @@ import com.apartment.backend.payment.entity.Payment;
 import com.apartment.backend.payment.entity.PaymentDetail;
 import com.apartment.backend.payment.service.PaymentService;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
+import com.apartment.backend.account.security.CurrentActor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,12 +34,12 @@ public class PaymentController {
     }
 
     @PostMapping("/payments")
-    public ResponseEntity<PaymentResponse> confirmPayment(@Valid @RequestBody ConfirmPaymentRequest request) {
+    public ResponseEntity<PaymentResponse> confirmPayment(@Valid @RequestBody ConfirmPaymentRequest request, HttpServletRequest http) {
         Payment payment = paymentService.confirmPayment(
                 request.getApartmentId(),
                 request.getApartmentFeeIds(),
                 request.getPaymentMethod(),
-                request.getReceivedBy()
+                CurrentActor.id(http)
         );
 
         return ResponseEntity.status(HttpStatus.CREATED).body(toPaymentResponse(payment));

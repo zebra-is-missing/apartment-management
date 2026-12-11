@@ -15,7 +15,7 @@ for name,body in re.findall(r'CREATE TABLE `(\w+)` \((.*?)\) ENGINE=',text,re.S)
             line=re.sub(r'UNIQUE KEY `[^`]+`','UNIQUE',line)
         lines.append(re.sub(r' COLLATE utf8mb4_unicode_ci','',line).replace(' AUTO_INCREMENT',''))
     con.execute(f'CREATE TABLE `{name}` ('+'\n'.join(lines)+')')
-seed=(ROOT/'init/02-seed.sql').read_text()
+seed=(ROOT/'init/02-seed.sql').read_text(encoding="utf-8")
 seed=re.sub(r'^USE .*?;|^SET NAMES .*?;', '',seed,flags=re.M).replace('START TRANSACTION;','BEGIN;')
 seed=re.sub(r'DATE_(ADD|SUB)\(CURRENT_DATE\(\), INTERVAL (\d+) DAY\)',lambda m:"date('2026-11-14','"+('+' if m[1]=='ADD' else '-')+m[2]+" days')",seed)
 seed=seed.replace('CURRENT_DATE()',"'2026-11-14'")
@@ -68,4 +68,4 @@ for statement in verify.split(';'):
     if not statement.strip():continue
     cursor=con.execute(statement)
     if cursor.description and cursor.description[0][0].startswith(('invalid_','wrong_','non_positive_','mixed_')):assert cursor.fetchone()[0]==0,cursor.description
-print('PASS: SQL fixtures (SQLite adaptation), all foreign keys, 11/10/86/22/47 counts, exact Decimal monthly/receipt totals, date edge cases, duplicate constraint and B01-B06 financial totals.')
+print('PASS: SQL fixtures (SQLite adaptation), all foreign keys, 11/11/86/22/47 counts, exact Decimal monthly/receipt totals, date edge cases, duplicate constraint and B01-B06 financial totals.')

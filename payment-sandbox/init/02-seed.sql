@@ -5,8 +5,8 @@ START TRANSACTION;
 
 -- Identity used by receivedBy; not a login fixture (authentication is outside Payment).
 INSERT INTO users (user_id, username, email, password_hash, full_name, role, status) VALUES
-(66, 'payment_test_66', 'collector66@example.invalid', 'TEST_ONLY_NO_LOGIN', 'Nhân viên thu thử 66', 'ADMIN', 'ACTIVE'),
-(67, 'payment_test_67', 'collector67@example.invalid', 'TEST_ONLY_NO_LOGIN', 'Nhân viên thu thử 67', 'ADMIN', 'ACTIVE');
+(66, 'payment_test_66', 'collector66@example.invalid', 'TEST_ONLY_NO_LOGIN', 'Nhân viên thu thử 66', 'COLLECTOR', 'ACTIVE'),
+(67, 'payment_test_67', 'collector67@example.invalid', 'TEST_ONLY_NO_LOGIN', 'Nhân viên thu thử 67', 'COLLECTOR', 'ACTIVE');
 
 INSERT INTO apartments (apartment_id, apartment_number, floor, area, apartment_type) VALUES
 (131, 'TEST-A101', 1, 60.00, '2BR'),
@@ -19,6 +19,10 @@ INSERT INTO fees (fee_id, fee_name, fee_category, calculation_type, unit_price, 
 (781, 'Phí quản lý thử nghiệm', 'MANDATORY', 'PER_AREA', 5000.00, 1, 'Dữ liệu giả lập; nghĩa vụ được tạo sẵn để test Payment'),
 (782, 'Phí gửi xe thử nghiệm', 'MANDATORY', 'FIXED', 100000.00, 1, 'Dữ liệu giả lập'),
 (783, 'Đóng góp tự nguyện thử nghiệm', 'VOLUNTARY', 'FIXED', 50000.00, 1, 'Nghĩa vụ đã được tạo sẵn; không test quy tắc tạo khoản thu');
+
+UPDATE fees SET fee_code = CASE fee_id WHEN 781 THEN 'MANAGEMENT' WHEN 782 THEN 'PARKING' WHEN 783 THEN 'CONTRIBUTION' END WHERE fee_id IN (781,782,783);
+INSERT INTO fees (fee_id,fee_name,fee_category,calculation_type,unit_price,is_active,fee_code,open_from,open_until)
+VALUES (784,'Quỹ sandbox mở thử','VOLUNTARY','DONATION',0,1,'DONATION',CURRENT_DATE(),DATE_ADD(CURRENT_DATE(),INTERVAL 30 DAY));
 
 -- 131: all unpaid; 132: mixed; 133: fully paid; 134: no obligations;
 -- 135: unpaid in two periods, including a decimal amount for display testing.

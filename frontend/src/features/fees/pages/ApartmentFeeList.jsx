@@ -4,6 +4,7 @@ import { apartmentPath } from "../../apartments/apartmentPaths";
 import useRemote from "../../payment/hooks/useRemote";
 import { feeCollectionPath } from "../../payment/paymentPaths";
 import ApartmentFeeForm from "../components/ApartmentFeeForm";
+import { printFeeNotice } from "../components/printFeeNotice";
 import { categories, paymentStatuses, period, money, date, errorText } from "../feeUi";
 import {
   createApartmentFee,
@@ -30,7 +31,7 @@ export default function ApartmentFeeList({ isAdmin = false }) {
   const [error, setError] = useState("");
 
   const { data: apartments = [], error: apartmentError, reload: reloadApartments } = useRemote(loadApartments);
-  const { data: charges = [], loading, error: chargeError, reload } = useRemote(loadCharges, { apartmentId: apartmentFilter });
+  const { data: charges = [], loading, refreshing, error: chargeError, reload } = useRemote(loadCharges, { apartmentId: apartmentFilter });
   const openForm = form?.scope === apartmentFilter ? form : null;
   const feeNames = [...new Set(charges.map((charge) => charge.feeName))].sort();
   const visible = charges.filter((charge) => (
@@ -54,6 +55,15 @@ export default function ApartmentFeeList({ isAdmin = false }) {
       else next.delete("apartmentId");
       return next;
     });
+  }
+
+  async function printNotice() {
+    setError("");
+    try {
+      const apartment = apartments.find(a => String(a.apartmentId) === apartmentFilter);
+      if (!apartment || !month) throw new Error("Vui lòng chọn căn hộ và kỳ thu.");
+      await printFeeNotice(apartmentFilter, month, apartment.apartmentNumber);
+    } catch (err) { setError(errorText(err)); }
   }
 
   async function add() {
@@ -81,6 +91,7 @@ export default function ApartmentFeeList({ isAdmin = false }) {
       <header className="surface-heading fee-heading">
         <h3>Khoản thu căn hộ</h3>
         <div className="fee-actions">
+          <button type="button" className="btn btn-secondary" disabled={!apartmentFilter || !month || loading} onClick={printNotice}>In thông báo thu phí</button>
           <Link className="btn btn-secondary" to="/payments/funds">Thu quỹ</Link>
           {isAdmin && <button type="button" className="btn btn-primary" aria-haspopup="dialog" disabled={opening} onClick={add}>+ Thêm khoản thu khác</button>}
         </div>
@@ -134,7 +145,8 @@ export default function ApartmentFeeList({ isAdmin = false }) {
         <p className="state-box fee-error" role="alert">{chargeError} <button type="button" className="btn btn-secondary btn-sm" onClick={reload}>Thử lại</button></p>
       )}
       {loading && <p className="state-box" role="status">Đang tải khoản thu…</p>}
-      {!loading && !chargeError && (
+      {refreshing && <p role="status">Đang cập nhật danh sách…</p>}
+      {!loading && (!chargeError || charges.length > 0) && (
         visible.length === 0 ? <p className="state-box">Không có khoản thu phù hợp.</p> : (
           <div className="table-responsive">
             <table className="data-table fee-table">
