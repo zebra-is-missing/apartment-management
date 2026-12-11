@@ -13,18 +13,26 @@ import java.util.*;
 public class FeeCorrectionController {
     private final FeeCorrectionService service;
     public FeeCorrectionController(FeeCorrectionService service) { this.service = service; }
-    public record CorrectionRequest(String reason, boolean refundConfirmed) {}
+    // Separate contracts: deleting a debt is not a refund.
+    public record CancelPaymentRequest(String reason, Boolean refundConfirmed) {}
+    public record DeleteChargeRequest(String reason, Boolean deleteConfirmed) {}
 
     @PostMapping("/payments/{id}/cancel")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void cancel(@PathVariable Long id, @RequestBody CorrectionRequest body, HttpServletRequest request) {
-        service.cancelPayment(id, body.reason(), body.refundConfirmed(), admin(request));
+    public void cancel(@PathVariable Long id, @RequestBody CancelPaymentRequest body, HttpServletRequest request) {
+        Long actor = admin(request);
+        if (!Boolean.TRUE.equals(body.refundConfirmed()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cần xác nhận đã hoàn tiền trước khi hủy phiếu.");
+        service.cancelPayment(id, body.reason(), true, actor);
     }
 
     @PostMapping("/apartment-fees/{id}/delete")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id, @RequestBody CorrectionRequest body, HttpServletRequest request) {
-        service.deleteCharge(id, body.reason(), admin(request));
+    public void delete(@PathVariable Long id, @RequestBody DeleteChargeRequest body, HttpServletRequest request) {
+        Long actor = admin(request);
+        if (!Boolean.TRUE.equals(body.deleteConfirmed()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cần xác nhận xóa khoản thu.");
+        service.deleteCharge(id, body.reason(), actor);
     }
 
     @GetMapping("/payment-workspace/corrections")

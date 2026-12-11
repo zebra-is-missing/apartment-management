@@ -84,8 +84,11 @@ public class FeeCorrectionService {
         var row = rows.get(0);
         long count = jdbc.queryForObject("SELECT COUNT(*) FROM payment_details WHERE apartment_fee_id = :id", args, Long.class);
         boolean zero = row.get("amount_due") != null && decimal(row.get("amount_due")).signum() == 0;
-        if (count > 0 || !(Set.of("UNPAID", "OVERDUE").contains(row.get("payment_status")) || zero && "PAID".equals(row.get("payment_status"))))
+        if (count > 0)
             throw conflict("Khoản đã phát sinh thanh toán. Hãy hủy phiếu thu và xác nhận hoàn tiền trước.");
+        if (!(Set.of("UNPAID", "OVERDUE").contains(row.get("payment_status"))
+                || zero && "PAID".equals(row.get("payment_status"))))
+            throw conflict("Trạng thái khoản thu không cho phép xóa. Hãy đối chiếu dữ liệu và phiếu thu trước.");
         String snapshot = jdbc.queryForObject("SELECT " + CHARGE_JSON + CHARGE_JOIN + " WHERE af.apartment_fee_id = :id", args, String.class);
         audit("DELETE_CHARGE", id, ((Number) row.get("apartment_id")).longValue(), reason, actor, BigDecimal.ZERO, snapshot);
         jdbc.update("DELETE FROM apartment_fees WHERE apartment_fee_id = :id", args);
