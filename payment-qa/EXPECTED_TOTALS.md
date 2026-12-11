@@ -1,6 +1,6 @@
 # Số liệu kỳ vọng — dữ liệu ban đầu
 
-**11 căn hộ · 10 khoản phí · 86 nghĩa vụ/đợt · 22 phiếu · 47 dòng thực thu.**
+**11 căn hộ · 11 khoản phí · 86 nghĩa vụ/đợt · 22 phiếu · 47 dòng thực thu.**
 
 Chỉ đối chiếu trước khi ghi nhận thêm tiền. Các tổng theo kỳ loại toàn bộ đóng góp khỏi phải thu/công nợ. Đơn vị: đồng.
 

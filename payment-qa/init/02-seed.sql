@@ -4,9 +4,9 @@ SET NAMES utf8mb4;
 START TRANSACTION;
 
 INSERT INTO users (user_id, username, email, password_hash, full_name, role, status) VALUES
-(66, 'qa_collector_66', 'collector66@example.invalid', 'NO_LOGIN_PAYMENT_FIXTURE', 'Nguyễn Lan Anh', 'ADMIN', 'ACTIVE'),
-(67, 'qa_collector_67', 'collector67@example.invalid', 'NO_LOGIN_PAYMENT_FIXTURE', 'Trần Minh Đức', 'ADMIN', 'ACTIVE'),
-(68, 'qa_collector_68', 'collector68@example.invalid', 'NO_LOGIN_PAYMENT_FIXTURE', 'Lê Thu Hà', 'ADMIN', 'ACTIVE');
+(66, 'qa_collector_66', 'collector66@example.invalid', 'NO_LOGIN_PAYMENT_FIXTURE', 'Nguyễn Lan Anh', 'COLLECTOR', 'ACTIVE'),
+(67, 'qa_collector_67', 'collector67@example.invalid', 'NO_LOGIN_PAYMENT_FIXTURE', 'Trần Minh Đức', 'COLLECTOR', 'ACTIVE'),
+(68, 'qa_collector_68', 'collector68@example.invalid', 'NO_LOGIN_PAYMENT_FIXTURE', 'Lê Thu Hà', 'COLLECTOR', 'ACTIVE');
 
 INSERT INTO apartments (apartment_id, apartment_number, floor, area, apartment_type) VALUES
 (131, 'A101', 1, 60, '2BR'),
@@ -21,17 +21,18 @@ INSERT INTO apartments (apartment_id, apartment_number, floor, area, apartment_t
 (140, 'D102', 1, 70, '2BR'),
 (141, 'E101', 1, 100, '2BR');
 
-INSERT INTO fees (fee_id, fee_name, fee_category, calculation_type, unit_price, is_active, description) VALUES
-(781, 'Phí dịch vụ chung cư', 'MANDATORY', 'PER_AREA', 5000, 1, 'Khoản thu do ban quản trị lập'),
-(782, 'Phí quản lý chung cư', 'MANDATORY', 'PER_AREA', 7000, 1, 'Khoản thu do ban quản trị lập'),
-(783, 'Quỹ vì người nghèo', 'VOLUNTARY', 'FIXED', 50000, 1, 'Khoản thu do ban quản trị lập'),
-(784, 'Quỹ biển đảo', 'VOLUNTARY', 'FIXED', 0, 1, 'Khoản thu do ban quản trị lập'),
-(785, 'Quỹ từ thiện', 'VOLUNTARY', 'FIXED', 100000, 1, 'Khoản thu do ban quản trị lập'),
-(786, 'Phí gửi xe máy', 'MANDATORY', 'PER_VEHICLE', 70000, 1, 'Khoản thu do ban quản trị lập'),
-(787, 'Phí gửi ô tô', 'MANDATORY', 'PER_VEHICLE', 1200000, 1, 'Khoản thu do ban quản trị lập'),
-(788, 'Phí điện', 'MANDATORY', 'INVOICE', 0, 1, 'Khoản thu do ban quản trị lập'),
-(789, 'Phí nước', 'MANDATORY', 'INVOICE', 0, 1, 'Khoản thu do ban quản trị lập'),
-(790, 'Phí Internet', 'MANDATORY', 'INVOICE', 0, 1, 'Khoản thu do ban quản trị lập');
+INSERT INTO fees (fee_id, fee_name, fee_category, calculation_type, unit_price, is_active, description, fee_code, open_from, open_until) VALUES
+(781, 'Phí dịch vụ chung cư', 'MANDATORY', 'PER_AREA', 5000, 1, 'Khoản thu do ban quản trị lập', 'SERVICE', NULL, NULL),
+(782, 'Phí quản lý chung cư', 'MANDATORY', 'PER_AREA', 7000, 1, 'Khoản thu do ban quản trị lập', 'MANAGEMENT', NULL, NULL),
+(783, 'Quỹ vì người nghèo', 'VOLUNTARY', 'FIXED', 50000, 1, 'Khoản thu do ban quản trị lập', 'CONTRIBUTION', NULL, NULL),
+(784, 'Quỹ biển đảo', 'VOLUNTARY', 'FIXED', 0, 1, 'Khoản thu do ban quản trị lập', 'CONTRIBUTION', NULL, NULL),
+(785, 'Quỹ từ thiện', 'VOLUNTARY', 'FIXED', 100000, 1, 'Khoản thu do ban quản trị lập', 'CONTRIBUTION', NULL, NULL),
+(786, 'Phí gửi xe máy', 'MANDATORY', 'PER_VEHICLE', 70000, 1, 'Khoản thu do ban quản trị lập', 'PARKING', NULL, NULL),
+(787, 'Phí gửi ô tô', 'MANDATORY', 'PER_VEHICLE', 1200000, 1, 'Khoản thu do ban quản trị lập', 'PARKING', NULL, NULL),
+(788, 'Phí điện', 'MANDATORY', 'INVOICE', 0, 1, 'Khoản thu do ban quản trị lập', 'ELECTRICITY', NULL, NULL),
+(789, 'Phí nước', 'MANDATORY', 'INVOICE', 0, 1, 'Khoản thu do ban quản trị lập', 'WATER', NULL, NULL),
+(790, 'Phí Internet', 'MANDATORY', 'PROVIDER', 0, 1, 'Khoản thu do ban quản trị lập', 'INTERNET', NULL, NULL),
+(791, 'Quỹ QA mở thử', 'VOLUNTARY', 'DONATION', 0, 1, 'Khoản thu do ban quản trị lập', 'DONATION', DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY), DATE_ADD(CURRENT_DATE(), INTERVAL 30 DAY));
 
 INSERT INTO apartment_fees (apartment_fee_id, apartment_id, fee_id, fee_period, amount_due, due_date, payment_status) VALUES
 (1001, 131, 781, '2026-11', 300000, DATE_SUB(CURRENT_DATE(), INTERVAL 7 DAY), 'UNPAID'),

@@ -10,7 +10,9 @@ public class PaymentWorkspaceController {
     public PaymentWorkspaceController(PaymentWorkspaceService service) { this.service = service; }
 
     @GetMapping("/options")
-    public Map<String, Object> options() { return service.options(); }
+    public Map<String, Object> options(@RequestParam(defaultValue = "false") boolean excludeFunds) {
+        return service.options(excludeFunds);
+    }
 
     @GetMapping("/obligations")
     public List<Map<String, Object>> obligations(@RequestParam(required = false) Long apartmentId,

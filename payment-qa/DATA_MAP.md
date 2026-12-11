@@ -14,6 +14,7 @@
 | 788 | Phí điện | ELECTRICITY | Bắt buộc nếu đã có nghĩa vụ |
 | 789 | Phí nước | WATER | Bắt buộc nếu đã có nghĩa vụ |
 | 790 | Phí Internet | INTERNET | Bắt buộc nếu đã có nghĩa vụ |
+| 791 | Quỹ QA mở thử | CONTRIBUTION | Tự nguyện |
 
 ## Nghĩa vụ và đợt đóng góp
 

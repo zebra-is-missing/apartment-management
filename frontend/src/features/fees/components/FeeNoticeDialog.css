@@ -1,0 +1,2 @@
+.fee-notice-form { display: grid; gap: 14px; }
+.fee-notice-form .btn { justify-self: start; }

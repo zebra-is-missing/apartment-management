@@ -7,6 +7,7 @@ import PaymentIcon from "../../payment/components/PaymentIcon";
 import useRemote from "../../payment/hooks/useRemote";
 import { formatCurrency, formatDate } from "../../payment/utils/formatters";
 import { residentApi } from "../../residents/api/residentApi";
+import ApartmentVehicles from "../components/ApartmentVehicles";
 import "../components/ApartmentDetails.css";
 
 const getApartment = ({ id }, options) => apartmentApi.getById(id, options);
@@ -42,7 +43,7 @@ function LoadState({ resource, label }) {
   return null;
 }
 
-function ApartmentContents({ apartment }) {
+function ApartmentContents({ apartment, isAdmin }) {
   const id = apartment.id;
   const { hash, search } = useLocation();
   const membersSection = useRef(null);
@@ -83,10 +84,9 @@ function ApartmentContents({ apartment }) {
           <div><dt>Tầng</dt><dd>{apartment.floor ?? "—"}</dd></div>
           <div><dt>Diện tích</dt><dd>{apartment.area == null ? "—" : `${Number(apartment.area).toLocaleString("vi-VN")} m²`}</dd></div>
           <div><dt>Loại căn hộ</dt><dd>{apartment.apartmentType || "—"}</dd></div>
-          <div><dt>Số xe máy đăng ký</dt><dd>{(apartment.motorbikeCount ?? 0).toLocaleString("vi-VN")} xe</dd></div>
-          <div><dt>Số ô tô đăng ký</dt><dd>{(apartment.carCount ?? 0).toLocaleString("vi-VN")} xe</dd></div>
           <div><dt>Đang cư trú</dt><dd>{residents.data && members.length ? `${currentCount} người` : "Chưa có thông tin"}</dd></div>
         </dl>
+        {isAdmin && <ApartmentVehicles apartmentId={id} />}
       </section>
 
       <section ref={membersSection} className="surface" id="thanh-vien" aria-labelledby="apartment-members-title">
@@ -152,7 +152,7 @@ function ApartmentContents({ apartment }) {
   );
 }
 
-export default function ApartmentDetailsPage() {
+export default function ApartmentDetailsPage({ isAdmin }) {
   const { apartmentId } = useParams();
   const apartment = useRemote(getApartment, { id: apartmentId });
 
@@ -162,7 +162,7 @@ export default function ApartmentDetailsPage() {
         <Link className="btn btn-secondary" to="/apartments">← Danh sách căn hộ</Link>
       </nav>
       <LoadState resource={apartment} label="thông tin căn hộ" />
-      {apartment.data && <ApartmentContents key={apartment.data.id} apartment={apartment.data} />}
+      {apartment.data && <ApartmentContents key={apartment.data.id} apartment={apartment.data} isAdmin={isAdmin} />}
     </div>
   );
 }

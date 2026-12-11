@@ -4,7 +4,6 @@ import { PaymentTabs } from '../components/DashboardUI'
 import PaymentIcon from '../components/PaymentIcon'
 import { readableLabel } from '../utils/labels'
 import { useMemo, useRef, useState } from 'react'
-import { isAdminRole } from '../../account/utils/roles'
 import { paymentApi } from '../api/paymentApi'
 import { workspaceApi } from '../api/workspaceApi'
 import useRemote from '../hooks/useRemote'
@@ -13,7 +12,7 @@ import { formatCurrency, formatDate } from '../utils/formatters'
 import { cents, sumMoney } from '../utils/money'
 import { readPendingPayment, storePendingPayment, matchesReceipt } from '../utils/pendingPayment'
 import { feeCollectionPath } from '../paymentPaths'
-import { canCollect, MAX_RECEIPT_ITEMS, sameReceipt } from '../utils/collectionSelection'
+import { canCollect, isFundFee, MAX_RECEIPT_ITEMS, sameReceipt } from '../utils/collectionSelection'
 import ModalDialog from '../../../components/ui/ModalDialog'
 import '../collection.css'
 
@@ -39,7 +38,7 @@ function collectionBlockReason(fee) {
 
 function FeeCollection({ account, initialApartmentId, targetIds }) {
     const isTargeted = targetIds.length > 0
-    const catalog = useRemote(workspaceApi.options)
+    const catalog = useRemote(workspaceApi.options, { excludeFunds: true })
     const [filters, setFilters] = useState(() => ({ apartmentId: initialApartmentId, group: '', feeId: '', period: '' }))
     const query = useMemo(() => Object.fromEntries(Object.entries(filters).filter(([,value]) => value)), [filters])
     const records = useRemote(workspaceApi.obligations, query)
@@ -51,12 +50,9 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
     const [page, setPage] = useState(0)
     const [selected, setSelected] = useState(targetIds)
     const [amounts, setAmounts] = useState({})
-    const [collector, setCollector] = useState('')
     const [method, setMethod] = useState('CASH')
-    const isAdmin = isAdminRole(account?.role)
-    const collectorsList = catalog.data?.collectors ?? []
-    const accountInCollectors = !!account?.id && collectorsList.some(c => String(c.id) === String(account.id))
-    const effectiveCollector = (!isAdmin && accountInCollectors) ? String(account.id) : (collector || (accountInCollectors ? String(account.id) : ''))
+    const effectiveCollector = account?.id ? String(account.id) : ''
+    const collectorLabel = account?.fullName || account?.username || effectiveCollector
     const [submitting, setSubmitting] = useState(false)
     const [pending, setPending] = useState(readPendingPayment)
     const [pendingStatus, setPendingStatus] = useState('')
@@ -64,13 +60,20 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
     const [message, setMessage] = useState({})
     const [confirming, setConfirming] = useState(false)
     const allFees = records.data ?? []
-    const fees = isTargeted ? allFees.filter(fee => targetIds.includes(fee.apartmentFeeId)) : allFees
+    const fees = allFees.filter(fee => !isFundFee(fee) && (!isTargeted || targetIds.includes(fee.apartmentFeeId)))
+    const requestedFund = targetIds.length === 1
+        ? allFees.find(fee => fee.apartmentFeeId === targetIds[0] && isFundFee(fee))
+        : null
+    const feeOptions = (catalog.data?.fees ?? []).filter(fee => !isFundFee(fee))
+    const groupOptions = catalog.data?.groups?.filter(group => group.id !== 'CONTRIBUTION')
     const targetFee = fees[0]
     const firstTarget = isTargeted ? fees.find(canCollect) : null
     const eligibleTargets = isTargeted ? fees.filter(fee => canCollect(fee) && sameReceipt(fee, firstTarget)) : []
     let targetMessage = ''
     if (isTargeted && !records.loading && !records.error && !message.success) {
-        if (targetIds.length === 1 && !eligibleTargets.length) targetMessage = collectionBlockReason(targetFee)
+        if (targetIds.length === 1 && !eligibleTargets.length) {
+            targetMessage = requestedFund ? 'Mở sổ của khoản này tại trang Thu quỹ.' : collectionBlockReason(targetFee)
+        }
         if (targetIds.length > 1 && eligibleTargets.length < targetIds.length) {
             targetMessage = `${targetIds.length - eligibleTargets.length} khoản không còn đủ điều kiện hoặc không thể thu trên cùng một phiếu.`
         }
@@ -103,9 +106,14 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
     }
     const execute = async (snapshot, retry = false) => {
         if (lock.current) return
+        if (Number(snapshot.payload.receivedBy) !== Number(account?.id)) {
+            setMessage({ error: 'Phiếu đang chờ thuộc tài khoản khác. Hãy đăng nhập đúng tài khoản để gửi lại.' }); return
+        }
         lock.current = true; setSubmitting(true); setMessage({}); setStoredPending(snapshot)
         try {
-            const receipt = snapshot.voluntary ? await workspaceApi.contribute(snapshot.payload) : await paymentApi.confirmPayment(snapshot.payload)
+            const payload = { ...snapshot.payload }
+            delete payload.receivedBy // identity lives in the authenticated session, not the HTTP body
+            const receipt = snapshot.voluntary ? await workspaceApi.contribute(payload) : await paymentApi.confirmPayment(payload)
             setStoredPending(null); setPendingStatus('')
             setMessage({ success: `Đã ghi nhận phiếu thu #${receipt.paymentId} · ${formatCurrency(receipt.totalAmount)}.` })
             setSelected([]); setAmounts({}); setConfirming(false); records.reload(); window.dispatchEvent(new Event('payment-recorded'))
@@ -118,7 +126,7 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
     }
     const submit = async event => {
         event.preventDefault()
-        if (disabled || records.loading || !chosen.length) return
+        if (disabled || records.loading || records.refreshing || records.error || !chosen.length) return
         if (chosen.some(fee => !canCollect(fee) || !sameReceipt(fee, chosen[0]))) { setMessage({ error: 'Có khoản đã thay đổi. Hãy làm mới danh sách rồi chọn lại.' }); return }
         if (!effectiveCollector) { setMessage({ error: 'Vui lòng chọn người thu.' }); return }
         if (voluntary && chosen.some(fee => !(cents(amounts[fee.apartmentFeeId]) > 0))) { setMessage({ error: 'Nhập số tiền thực đóng lớn hơn 0, tối đa hai chữ số thập phân cho từng khoản. Không lập phiếu nếu hộ không tham gia.' }); return }
@@ -141,7 +149,7 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
         finally { lock.current = false; setSubmitting(false) }
     }
     return <div className="page-container">
-        <div className="page-header"><div><div className="page-eyebrow">QUẢN LÝ THANH TOÁN</div><h2>Quản lý phí</h2><p className="muted-text">Theo dõi khoản thu theo căn hộ, kỳ thu và danh mục phí. Chọn khoản để ghi nhận thanh toán.</p></div><button className="btn btn-secondary" disabled={submitting || records.loading} onClick={() => { setSelected([]); records.reload(); catalog.reload() }}>Làm mới</button></div>
+        <div className="page-header"><div><div className="page-eyebrow">QUẢN LÝ THANH TOÁN</div><h2>Thu phí định kỳ</h2><p className="muted-text">Theo dõi khoản thu theo căn hộ, kỳ thu và danh mục phí. Chọn khoản để ghi nhận thanh toán.</p></div><button className="btn btn-secondary" disabled={submitting || records.loading} onClick={() => { setSelected([]); records.reload(); catalog.reload() }}>Làm mới</button></div>
         <PaymentTabs />
         <Feedback error={message.error || catalog.error || records.error} success={message.success} retry={() => { catalog.reload(); records.reload() }} />
         {pending && <div className="pending-payment" role="alert"><strong>Phiếu đang chờ đối chiếu</strong><p>Kết quả ghi nhận chưa được xác nhận. Hệ thống tạm khóa lập phiếu mới để tránh thu lại tiền.</p><button className="btn btn-primary" disabled={submitting} onClick={reconcile}>Kiểm tra kết quả</button>
@@ -155,9 +163,11 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
                         <h3>{targetIds.length === 1 ? `Khoản thu #${targetIds[0]}` : `${targetIds.length} khoản cần thu`}</h3>
                         {targetMessage && <p role="status">{targetMessage}</p>}
                     </div>
-                    <Link className="btn btn-secondary btn-sm" to={feeCollectionPath({ apartmentId: initialApartmentId })}>
-                        {initialApartmentId ? 'Xem các khoản của căn hộ' : 'Xem tất cả khoản thu'}
-                    </Link>
+                    {requestedFund
+                        ? <Link className="btn btn-secondary btn-sm" to={`/payments/funds?feeId=${requestedFund.feeId}`}>Mở sổ quỹ</Link>
+                        : <Link className="btn btn-secondary btn-sm" to={feeCollectionPath({ apartmentId: initialApartmentId })}>
+                            {initialApartmentId ? 'Xem các khoản của căn hộ' : 'Xem tất cả khoản thu'}
+                        </Link>}
                 </div>
             </section>
         ) : <section className="surface fee-filter-surface"><div className="primary-fee-filters"><label className="workspace-field primary-search-field"><span>Tìm kiếm</span><span className="search-control"><PaymentIcon name="search"/><input aria-label="Tìm khoản thu" disabled={disabled} value={search} placeholder="Tìm căn hộ, khoản phí, kỳ thu…" onChange={e=>{setSearch(e.target.value);setPage(0);setSelected([]);setConfirming(false)}}/></span></label>
@@ -165,9 +175,9 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
             <SelectField label="Kỳ thu" value={filters.period} onChange={value => update('period', value)} options={catalog.data?.periods} disabled={disabled}/>
             <SelectField label="Trạng thái" value={status} onChange={value=>{setStatus(value);setSelected([]);setConfirming(false);setPage(0)}} options={[{id:'UNPAID',label:'Chưa ghi nhận'},{id:'PAID',label:'Đã ghi nhận'}]} disabled={disabled}/>
         </div><details className="advanced-filters"><summary>Bộ lọc mở rộng{(filters.group||filters.feeId||nature||sort!=='dueDate')&&<span className="filter-active-dot">Đang áp dụng</span>}</summary><div className="workspace-filters">
-            <SelectField label="Loại phí" value={filters.group} onChange={value=>update('group',value)} options={catalog.data?.groups} disabled={disabled}/>
-            <SelectField label="Khoản thu" showSearch={false} value={filters.feeId} onChange={value=>update('feeId',value)} options={catalog.data?.fees?.filter(f=>!filters.group||f.group===filters.group)} disabled={disabled}/>
-            <label className="workspace-field"><span>Phân loại</span><select aria-label="Phân loại khoản phí" disabled={disabled} value={nature} onChange={e=>{setNature(e.target.value);setPage(0);setSelected([]);setConfirming(false)}}><option value="">Mọi phân loại</option><option value="MANDATORY">Bắt buộc</option><option value="VOLUNTARY">Tự nguyện</option><option value="UNCLASSIFIED">Chưa phân loại</option></select></label>
+            <SelectField label="Loại phí" value={filters.group} onChange={value=>update('group',value)} options={groupOptions} disabled={disabled}/>
+            <SelectField label="Khoản thu" showSearch={false} value={filters.feeId} onChange={value=>update('feeId',value)} options={feeOptions.filter(f=>!filters.group||f.group===filters.group)} disabled={disabled}/>
+            <label className="workspace-field"><span>Phân loại</span><select aria-label="Phân loại khoản phí" disabled={disabled} value={nature} onChange={e=>{setNature(e.target.value);setPage(0);setSelected([]);setConfirming(false)}}><option value="">Mọi phân loại</option><option value="MANDATORY">Bắt buộc</option>{feeOptions.some(fee => fee.requirement === 'VOLUNTARY') && <option value="VOLUNTARY">Tự nguyện</option>}<option value="UNCLASSIFIED">Chưa phân loại</option></select></label>
             <label className="workspace-field"><span>Sắp xếp</span><select aria-label="Sắp xếp khoản phí" disabled={disabled} value={sort} onChange={e=>{setSort(e.target.value);setPage(0)}}><option value="dueDate">Hạn đóng tăng dần</option><option value="apartmentNumber">Theo căn hộ</option><option value="amount">Số tiền giảm dần</option></select></label>
         </div></details><div className="fee-summary"><strong>{records.loading?'Đang tải…':records.error?'—':`${visible.length} khoản`}</strong><span>Còn phải thu bắt buộc <b>{records.loading||records.error?'—':formatCurrency(sumMoney(requiredRows.map(r=>r.outstandingAmount)))}</b></span><span className="summary-hint">Ưu tiên chưa thanh toán · theo bộ lọc</span></div></section>}
         {chosen.length>0&&<div className="selected-toolbar"><strong>Đã chọn {chosen.length} khoản · {formatCurrency(total)}</strong><a className="btn btn-soft btn-sm" href="#checkout-ui">Xem phiếu thu →</a></div>}
@@ -191,7 +201,7 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
                 <form className="checkout-form" onSubmit={submit}>
                     <div className="checkout-content" tabIndex={0} role="region" aria-label="Nội dung phiếu thu">
                         <div className="checkout-options">
-                            <SelectField label="Người thu" value={effectiveCollector} onChange={value => { setCollector(value); setConfirming(false) }} options={catalog.data?.collectors} all="Chọn người thu" disabled={disabled || (!isAdmin && accountInCollectors)} />
+                            <label className="workspace-field"><span>Người thu (tài khoản đăng nhập)</span><input readOnly value={collectorLabel} /></label>
                             <SelectField label="Phương thức" value={method} onChange={value => { setMethod(value); setConfirming(false) }} options={[{ id: 'CASH', label: 'Tiền mặt' }, { id: 'BANK_TRANSFER', label: 'Chuyển khoản' }]} all={null} disabled={disabled} />
                         </div>
                         <div className="selected-fee-list">{chosen.map(fee => (
@@ -211,7 +221,7 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
                         {confirming && <p className="checkout-confirmation" role="status">Xác nhận đã nhận {formatCurrency(total)} cho căn hộ {readableLabel(chosen[0].apartmentNumber)}?</p>}
                         <div className="checkout-actions">
                             <button type="button" className="btn btn-secondary btn-sm" disabled={disabled} onClick={() => { setSelected([]); setConfirming(false) }}>Bỏ chọn</button>
-                            <button type="submit" className="btn btn-primary btn-sm" disabled={disabled || records.loading || !effectiveCollector}>
+                            <button type="submit" className="btn btn-primary btn-sm" disabled={disabled || records.loading || records.refreshing || !!records.error || !effectiveCollector}>
                                 {submitting ? 'Đang ghi nhận…' : confirming ? 'Xác nhận đã nhận tiền' : 'Kiểm tra phiếu thu'}
                             </button>
                         </div>

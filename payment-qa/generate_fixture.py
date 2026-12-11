@@ -17,7 +17,8 @@ FEE_TYPES = [
  (787,'Phí gửi ô tô','MANDATORY','PER_VEHICLE','1200000','PARKING'),
  (788,'Phí điện','MANDATORY','INVOICE','0','ELECTRICITY'),
  (789,'Phí nước','MANDATORY','INVOICE','0','WATER'),
- (790,'Phí Internet','MANDATORY','INVOICE','0','INTERNET'),
+ (790,'Phí Internet','MANDATORY','PROVIDER','0','INTERNET'),
+ (791,'Quỹ QA mở thử','VOLUNTARY','DONATION','0','CONTRIBUTION'),
 ]
 APT = [(131,'A101',60),(132,'A102',75),(133,'A201',80),(134,'A202',55),(135,'B101',65),(136,'B102',50),(137,'C101',90),(138,'C102',45),(139,'D101',50),(140,'D102',70),(141,'E101',100)]
 COLLECTORS = [(66,'Nguyễn Lan Anh'),(67,'Trần Minh Đức'),(68,'Lê Thu Hà')]
@@ -98,9 +99,9 @@ schema=(ROOT.parent/'database/schema.sql').read_text()
 (ROOT/'init').mkdir(exist_ok=True)
 (ROOT/'init/01-schema.sql').write_text('USE apartment_payment_qa;\n'+schema)
 seed=['-- Payment QA v2 · synthetic data only\nUSE apartment_payment_qa;\nSET NAMES utf8mb4;\nSTART TRANSACTION;\n']
-seed.append(insert('users',['user_id','username','email','password_hash','full_name','role','status'],[[str(cid),quote(f'qa_collector_{cid}'),quote(f'collector{cid}@example.invalid'),quote('NO_LOGIN_PAYMENT_FIXTURE'),quote(name),quote('ADMIN'),quote('ACTIVE')] for cid,name in COLLECTORS]))
+seed.append(insert('users',['user_id','username','email','password_hash','full_name','role','status'],[[str(cid),quote(f'qa_collector_{cid}'),quote(f'collector{cid}@example.invalid'),quote('NO_LOGIN_PAYMENT_FIXTURE'),quote(name),quote('COLLECTOR'),quote('ACTIVE')] for cid,name in COLLECTORS]))
 seed.append(insert('apartments',['apartment_id','apartment_number','floor','area','apartment_type'],[[str(a),quote(label),str(int(label[1])),str(area),quote('2BR')] for a,label,area in APT]))
-seed.append(insert('fees',['fee_id','fee_name','fee_category','calculation_type','unit_price','is_active','description'],[[str(fid),quote(name),quote(category),quote(calc),unit,'1',quote('Khoản thu do ban quản trị lập')] for fid,name,category,calc,unit,group in FEE_TYPES]))
+seed.append(insert('fees',['fee_id','fee_name','fee_category','calculation_type','unit_price','is_active','description','fee_code','open_from','open_until'],[[str(fid),quote(name),quote(category),quote(calc),unit,'1',quote('Khoản thu do ban quản trị lập'),quote('DONATION' if fid==791 else group), 'DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY)' if fid==791 else 'NULL', 'DATE_ADD(CURRENT_DATE(), INTERVAL 30 DAY)' if fid==791 else 'NULL'] for fid,name,category,calc,unit,group in FEE_TYPES]))
 seed.append(insert('apartment_fees',['apartment_fee_id','apartment_id','fee_id','fee_period','amount_due','due_date','payment_status'],[[str(r['apartmentFeeId']),str(r['apartmentId']),str(r['feeId']),quote(r['feePeriod']),str(r['amountDue']),date_sql(r['due']),quote(r['status'])] for r in rows]))
 seed.append(insert('payments',['payment_id','apartment_id','total_amount','payment_method','paid_at','received_by'],[[str(p['paymentId']),str(p['apartmentId']),str(p['totalAmount']),quote(p['paymentMethod']),quote(p['paidAt']),str(p['receivedBy'])] for p in payments]))
 seed.append(insert('payment_details',['payment_detail_id','payment_id','apartment_fee_id','amount_paid'],[[str(d['paymentDetailId']),str(d['paymentId']),str(d['apartmentFeeId']),str(d['amountPaid'])] for d in details]))

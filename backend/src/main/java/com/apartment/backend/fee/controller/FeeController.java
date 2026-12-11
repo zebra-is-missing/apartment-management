@@ -69,6 +69,13 @@ public class FeeController {
 
         return ResponseEntity.noContent().build();
     }
+    public record ExtendFundRequest(java.time.LocalDate openUntil) {}
+
+    @PatchMapping("/{id}/extend")
+    public FeeResponse extendFund(@PathVariable Long id, @RequestBody ExtendFundRequest request) {
+        return feeService.extendFund(id, request.openUntil());
+    }
+
     @PatchMapping("/{id}/close")
     public ResponseEntity<Void> closeFee(@PathVariable Long id) {
         feeService.deactivateFee(id);

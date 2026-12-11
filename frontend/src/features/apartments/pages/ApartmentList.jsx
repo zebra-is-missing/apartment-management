@@ -3,9 +3,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { apartmentApi } from "../api/apartmentApi";
 import { apartmentPath } from "../apartmentPaths";
-import { loadDebtByApartment, loadOccupancy } from "../apartmentOverview";
+import { loadDebtByApartment, loadOccupancy, residenceDate } from "../apartmentOverview";
+import { loadApartmentDirectory } from "../apartmentDirectory";
+import { apartmentWorkbook } from "../apartmentWorkbook";
 import useRemote from "../../payment/hooks/useRemote";
 import { formatCurrency } from "../../payment/utils/formatters";
+import { downloadWorkbook } from "../../payment/utils/xlsx";
+import ModalDialog from "../../../components/ui/ModalDialog";
 
 import PaymentIcon from "../../payment/components/PaymentIcon";
 import { Metric } from "../../payment/components/DashboardUI";
@@ -33,13 +37,16 @@ const maxVehicleCount = 2147483647;
 const formatArea = (value) =>
   `${Number(value || 0).toLocaleString("vi-VN")} m²`;
 
-export default function ApartmentList({ manage = false }) {
+export default function ApartmentList({ isAdmin = false, manage = false }) {
   const occupancy = useRemote(loadOccupancy, { enabled: !manage });
   const balances = useRemote(loadDebtByApartment, { enabled: !manage });
   const [apartments, setApartments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportError, setExportError] = useState("");
 
   const [search, setSearch] = useState("");
   const [floorFilter, setFloorFilter] = useState("");
@@ -102,6 +109,30 @@ export default function ApartmentList({ manage = false }) {
     (sum, a) => sum + Number(a.area || 0),
     0
   );
+
+  async function exportDirectory(event) {
+    event.preventDefault();
+    if (exporting) return;
+    const fields = new FormData(event.currentTarget);
+    const from = fields.get("from");
+    const to = fields.get("to");
+    if ((from || to) && (!from || !to || from > to || to > residenceDate())) {
+      setExportError("Chọn đủ hai ngày hợp lệ. Ngày kết thúc phải từ ngày bắt đầu đến hôm nay.");
+      return;
+    }
+    setExporting(true);
+    setExportError("");
+    try {
+      const directory = await loadApartmentDirectory();
+      const period = from ? `${from}_${to}` : directory.asOf;
+      downloadWorkbook(`danh-sach-can-ho-${period}.xlsx`, apartmentWorkbook(directory, { from, to }));
+      setExportOpen(false);
+    } catch (err) {
+      setExportError(err.message || "Không thể xuất danh sách căn hộ.");
+    } finally {
+      setExporting(false);
+    }
+  }
 
   function openCreate() {
     setEditing(null);
@@ -212,7 +243,7 @@ export default function ApartmentList({ manage = false }) {
         <div>
           {manage && <Link to="/settings">← Thiết lập hệ thống</Link>}
           <h2>{manage ? "Danh mục căn hộ" : "Căn hộ"}</h2>
-          {manage && <p className="muted-text">Chỉ xóa căn hộ nhập nhầm chưa có lịch sử cư trú hoặc thu phí.</p>}
+          {manage && <p className="muted-text">Chỉ xóa căn hộ nhập nhầm chưa có lịch sử cư trú, đăng ký xe hoặc thu phí.</p>}
         </div>
 
         {manage && (
@@ -223,7 +254,29 @@ export default function ApartmentList({ manage = false }) {
             + Thêm căn hộ
           </button>
         )}
+        {!manage && isAdmin && (
+          <button type="button" className="btn btn-secondary" aria-haspopup="dialog" onClick={() => {
+            setExportError("");
+            setExportOpen(true);
+          }}>
+            Xuất Excel danh sách chi tiết
+          </button>
+        )}
       </div>
+
+      {exportOpen && (
+        <ModalDialog title="Xuất hồ sơ căn hộ" busy={exporting} onDismiss={() => setExportOpen(false)}>
+          <form className="workspace-filters" onSubmit={exportDirectory}>
+            <p className="muted-text">Bỏ trống hai ngày để xuất toàn bộ. Khi chọn khoảng ngày, số người và chủ hộ được tính tại ngày kết thúc.</p>
+            <label className="workspace-field">Từ ngày<input type="date" name="from" max={residenceDate()} disabled={exporting} /></label>
+            <label className="workspace-field">Đến ngày<input type="date" name="to" max={residenceDate()} disabled={exporting} /></label>
+            {exportError && <div className="alert alert-error" role="alert">{exportError}</div>}
+            <button type="submit" className="btn btn-primary" disabled={exporting}>
+              {exporting ? "Đang xuất hồ sơ…" : "Tải Excel"}
+            </button>
+          </form>
+        </ModalDialog>
+      )}
 
       {!manage && (occupancy.error || balances.error) && (
         <div className="alert alert-error" role="alert">

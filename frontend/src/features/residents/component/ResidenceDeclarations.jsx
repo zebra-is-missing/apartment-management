@@ -1,137 +1,234 @@
-import { useEffect, useState } from "react";
+import { useId, useState } from "react";
+import ModalDialog from "../../../components/ui/ModalDialog";
+import PaymentIcon from "../../payment/components/PaymentIcon";
+import useRemote from "../../payment/hooks/useRemote";
 import { residentApi } from "../api/residentApi";
+import "./ResidenceDeclarations.css";
 
 const residence = "TEMPORARY_RESIDENCE";
 const absence = "TEMPORARY_ABSENCE";
-const labels = { [residence]: "Tạm trú", [absence]: "Tạm vắng" };
+const declarationTypes = {
+  [residence]: { label: "Tạm trú", addressField: "permanentAddress", addressLabel: "Địa chỉ thường trú" },
+  [absence]: { label: "Tạm vắng", addressField: "destinationAddress", addressLabel: "Địa chỉ nơi đến" },
+};
+const todayInVietnam = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
+const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
+  day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC",
+});
+const listDeclarations = ({ residentId }, options) => residentApi.listDeclarations(residentId, options);
+
+function displayDate(date) {
+  return dateFormatter.format(new Date(date));
+}
+
+function declarationStatus(record, today) {
+  if (record.startDate > today) return { label: "Sắp có hiệu lực", style: "upcoming" };
+  if (record.endDate && record.endDate < today) return { label: "Đã kết thúc", style: "ended" };
+  return { label: "Đang hiệu lực", style: "active" };
+}
+
+function DeclarationForm({ record, busy, error, onDismiss, onSave }) {
+  const formId = useId();
+  const [type, setType] = useState(record.type ?? residence);
+  const [startDate, setStartDate] = useState(record.startDate ?? "");
+
+  return (
+    <ModalDialog
+      title={record.id ? "Sửa khai báo" : "Thêm khai báo"}
+      className="declaration-dialog"
+      busy={busy}
+      onDismiss={onDismiss}
+      footer={<div className="declaration-dialog-actions">
+        <button type="button" className="btn btn-secondary" onClick={onDismiss} disabled={busy}>Hủy</button>
+        <button type="submit" form={formId} className="btn btn-primary" disabled={busy}>
+          {busy ? "Đang lưu…" : "Lưu khai báo"}
+        </button>
+      </div>}
+    >
+      <form id={formId} onSubmit={onSave} aria-busy={busy}>
+        <fieldset className="declaration-fields" disabled={busy}>
+          <label className="declaration-field declaration-field-full">
+            Loại khai báo
+            <select name="type" value={type} onChange={(event) => setType(event.target.value)}>
+              {Object.entries(declarationTypes).map(([value, { label }]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="declaration-field">
+            Ngày bắt đầu
+            <input type="date" name="startDate" required defaultValue={record.startDate ?? ""}
+              onInput={(event) => setStartDate(event.currentTarget.value)} />
+          </label>
+          <label className="declaration-field">
+            Ngày kết thúc <small>Không bắt buộc</small>
+            <input type="date" name="endDate" min={startDate || undefined} defaultValue={record.endDate ?? ""} />
+          </label>
+          {Object.entries(declarationTypes).map(([value, field]) => (
+            <label key={value} className="declaration-field declaration-field-full" hidden={type !== value}>
+              {field.addressLabel}
+              <textarea name={field.addressField} rows={2} required maxLength={500}
+                disabled={type !== value} defaultValue={record[field.addressField] ?? ""} />
+            </label>
+          ))}
+          <label className="declaration-field declaration-field-full">
+            Lý do <small>Không bắt buộc</small>
+            <textarea name="reason" rows={2} maxLength={1000} defaultValue={record.reason ?? ""} />
+          </label>
+        </fieldset>
+        {error && <p className="alert alert-error declaration-message" role="alert">{error}</p>}
+      </form>
+    </ModalDialog>
+  );
+}
 
 export default function ResidenceDeclarations({ residentId, isAdmin }) {
-  const [records, setRecords] = useState([]);
-  const [editing, setEditing] = useState(null);
-  const [type, setType] = useState(residence);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const titleId = useId();
+  const { data, loading, error, reload } = useRemote(listDeclarations, { residentId });
+  const [filter, setFilter] = useState("");
+  const [dialog, setDialog] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const today = todayInVietnam.format(new Date());
+  const records = data ?? [];
+  const visibleRecords = filter ? records.filter((record) => record.type === filter) : records;
 
-  useEffect(() => {
-    let ignore = false;
-    residentApi.listDeclarations(residentId)
-      .then((items) => { if (!ignore) setRecords(items); })
-      .catch((err) => { if (!ignore) setError(err.message); })
-      .finally(() => { if (!ignore) setLoading(false); });
-    return () => { ignore = true; };
-  }, [residentId]);
-
-  function openForm(record = {}) {
-    setError("");
-    setEditing(record);
-    setType(record.type ?? residence);
+  function openDialog(mode, record = {}) {
+    setActionError("");
+    setFeedback("");
+    setDialog({ mode, record });
   }
 
   async function save(event) {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(event.currentTarget));
-    setError("");
-    setSaving(true);
+    if (fields.endDate && fields.endDate < fields.startDate) {
+      setActionError("Ngày kết thúc phải từ ngày bắt đầu trở đi.");
+      event.currentTarget.elements.namedItem("endDate")?.focus();
+      return;
+    }
+    const { addressField, addressLabel } = declarationTypes[fields.type];
+    fields[addressField] = fields[addressField].trim();
+    if (!fields[addressField]) {
+      setActionError(`Vui lòng nhập ${addressLabel.toLowerCase()}.`);
+      event.currentTarget.elements.namedItem(addressField)?.focus();
+      return;
+    }
+    setActionError("");
+    setBusy(true);
     try {
-      const item = await residentApi.saveDeclaration(residentId, editing.id, {
+      await residentApi.saveDeclaration(residentId, dialog.record.id, {
         ...fields,
         endDate: fields.endDate || null,
+        reason: fields.reason.trim() || null,
       });
-      setRecords((list) => [item, ...list.filter((record) => record.id !== item.id)]
-        .sort((left, right) => right.startDate.localeCompare(left.startDate) || right.id - left.id));
-      setEditing(null);
+      setFeedback(dialog.record.id ? "Đã lưu thay đổi." : "Đã thêm khai báo.");
+      setFilter((current) => current && fields.type);
+      setDialog(null);
+      reload();
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message || "Không thể lưu khai báo.");
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   }
 
-  async function remove(record) {
-    if (!window.confirm(`Xóa khai báo ${labels[record.type]?.toLowerCase()} từ ngày ${record.startDate}?`)) return;
-    setSaving(true);
-    setError("");
+  async function remove() {
+    setActionError("");
+    setBusy(true);
     try {
-      await residentApi.removeDeclaration(residentId, record.id);
-      setRecords((list) => list.filter((item) => item.id !== record.id));
-      if (editing?.id === record.id) setEditing(null);
+      await residentApi.removeDeclaration(residentId, dialog.record.id);
+      setDialog(null);
+      setFeedback("Đã xóa khai báo.");
+      reload();
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message || "Không thể xóa khai báo.");
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   }
 
   return (
-    <section>
-      <h4>KHAI BÁO TẠM TRÚ, TẠM VẮNG</h4>
-      {error && <p role="alert" className="auth-error">{error}</p>}
-      {loading && <p role="status">Đang tải khai báo…</p>}
-      {!loading && !error && records.length === 0 && <p>Chưa có khai báo.</p>}
-      {records.length > 0 && (
-        <ul>
-          {records.map((record) => (
-            <li key={record.id}>
-              <strong>{labels[record.type]}</strong> · {record.startDate}
-              {record.endDate ? ` đến ${record.endDate}` : " · Chưa có ngày kết thúc"}
-              <div>{record.permanentAddress || record.destinationAddress}</div>
-              {record.reason && <div>{record.reason}</div>}
-              {isAdmin && (
-                <div>
-                  <button type="button" className="btn btn-secondary btn-sm" disabled={saving}
-                    onClick={() => openForm(record)}>Sửa</button>
-                  <button type="button" className="btn btn-danger btn-sm" disabled={saving}
-                    onClick={() => remove(record)}>Xóa</button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {isAdmin && !editing && (
-        <button type="button" className="btn btn-secondary" disabled={loading || saving}
-          onClick={() => openForm()}>Thêm khai báo</button>
-      )}
-      {isAdmin && editing && (
-        <form className="auth-form" onSubmit={save} key={editing.id ?? "new"}>
-          <label className="auth-field">
+    <section className="surface residence-declarations" aria-labelledby={titleId}>
+      <div className="surface-heading declaration-heading">
+        <div className="declaration-title">
+          <span className="fee-icon tone-purple"><PaymentIcon name="clipboard" /></span>
+          <h3 id={titleId}>Khai báo tạm trú, tạm vắng</h3>
+        </div>
+        {isAdmin && <button type="button" className="btn btn-primary" onClick={() => openDialog("edit")}>
+          Thêm khai báo
+        </button>}
+      </div>
+      <div className="declaration-content">
+        {feedback && <p className="alert alert-success declaration-message" role="status">{feedback}</p>}
+        {(records.length > 0 || filter) && <div className="declaration-toolbar">
+          <label className="declaration-filter">
             Loại khai báo
-            <select name="type" value={type} onChange={(event) => setType(event.target.value)}>
-              <option value={residence}>Tạm trú</option>
-              <option value={absence}>Tạm vắng</option>
+            <select value={filter} onChange={(event) => setFilter(event.target.value)}>
+              <option value="">Tất cả</option>
+              {Object.entries(declarationTypes).map(([value, { label }]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
             </select>
           </label>
-          <label className="auth-field">
-            Từ ngày
-            <input type="date" name="startDate" required defaultValue={editing.startDate} />
-          </label>
-          <label className="auth-field">
-            Đến ngày
-            <input type="date" name="endDate" defaultValue={editing.endDate} />
-          </label>
-          {type === residence ? (
-            <label className="auth-field" key={residence}>
-              Địa chỉ thường trú
-              <input name="permanentAddress" required maxLength={500} defaultValue={editing.permanentAddress} />
-            </label>
-          ) : (
-            <label className="auth-field" key={absence}>
-              Địa chỉ nơi đến
-              <input name="destinationAddress" required maxLength={500} defaultValue={editing.destinationAddress} />
-            </label>
-          )}
-          <label className="auth-field">
-            Lý do
-            <textarea name="reason" maxLength={1000} defaultValue={editing.reason} />
-          </label>
-          <div>
-            <button className="btn btn-primary" disabled={saving}>Lưu khai báo</button>
-            <button type="button" className="btn btn-secondary" disabled={saving}
-              onClick={() => setEditing(null)}>Hủy</button>
-          </div>
-        </form>
-      )}
+          {data && <span>{visibleRecords.length} khai báo</span>}
+        </div>}
+        {loading && <p className="state-box" role="status">Đang tải khai báo…</p>}
+        {error && <div className="state-box" role="alert">
+          {error} <button type="button" className="btn btn-secondary btn-sm" onClick={reload}>Thử lại</button>
+        </div>}
+        {data && visibleRecords.length === 0 && <p className="state-box">
+          {filter ? "Chưa có khai báo thuộc loại này." : "Cư dân này chưa có khai báo."}
+        </p>}
+        {visibleRecords.length > 0 && <ul className="declaration-list">
+          {visibleRecords.map((record) => {
+            const { label, addressLabel, addressField } = declarationTypes[record.type];
+            const status = declarationStatus(record, today);
+            return (
+              <li key={record.id} className="declaration-card">
+                <div className="declaration-card-header">
+                  <div className="declaration-card-title">
+                    <h4>{label}</h4>
+                    <span className={`declaration-status declaration-status--${status.style}`}>{status.label}</span>
+                  </div>
+                  {isAdmin && <div className="declaration-card-actions">
+                    <button type="button" className="btn btn-secondary btn-sm"
+                      onClick={() => openDialog("edit", record)}>Sửa</button>
+                    <button type="button" className="btn btn-secondary btn-sm declaration-delete"
+                      onClick={() => openDialog("delete", record)}>Xóa</button>
+                  </div>}
+                </div>
+                <dl className="declaration-details">
+                  <div><dt>Thời hạn</dt><dd>
+                    <time dateTime={record.startDate}>{displayDate(record.startDate)}</time>
+                    {record.endDate ? <> – <time dateTime={record.endDate}>{displayDate(record.endDate)}</time></>
+                      : <small>Chưa có ngày kết thúc</small>}
+                  </dd></div>
+                  <div><dt>{addressLabel}</dt><dd>{record[addressField] || "—"}</dd></div>
+                  <div><dt>Lý do</dt><dd>{record.reason || "—"}</dd></div>
+                </dl>
+              </li>
+            );
+          })}
+        </ul>}
+      </div>
+      {dialog?.mode === "edit" && <DeclarationForm record={dialog.record} busy={busy} error={actionError}
+        onDismiss={() => setDialog(null)} onSave={save} />}
+      {dialog?.mode === "delete" && <ModalDialog
+        title="Xóa khai báo" busy={busy} onDismiss={() => setDialog(null)} className="declaration-dialog"
+        footer={<div className="declaration-dialog-actions">
+          <button type="button" className="btn btn-secondary" onClick={() => setDialog(null)} disabled={busy}>Hủy</button>
+          <button type="button" className="btn btn-danger" onClick={remove} disabled={busy}>
+            {busy ? "Đang xóa…" : "Xóa khai báo"}
+          </button>
+        </div>}
+      >
+        <p className="declaration-confirmation">
+          Xóa khai báo {declarationTypes[dialog.record.type].label.toLowerCase()} bắt đầu ngày {displayDate(dialog.record.startDate)}?
+        </p>
+        {actionError && <p className="alert alert-error declaration-message" role="alert">{actionError}</p>}
+      </ModalDialog>}
     </section>
   );
 }

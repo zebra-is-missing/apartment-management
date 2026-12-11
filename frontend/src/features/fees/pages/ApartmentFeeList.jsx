@@ -4,6 +4,7 @@ import { apartmentPath } from "../../apartments/apartmentPaths";
 import useRemote from "../../payment/hooks/useRemote";
 import { feeCollectionPath } from "../../payment/paymentPaths";
 import ApartmentFeeForm from "../components/ApartmentFeeForm";
+import FeeNoticeDialog from "../components/FeeNoticeDialog";
 import { categories, paymentStatuses, period, money, date, errorText } from "../feeUi";
 import {
   createApartmentFee,
@@ -12,7 +13,6 @@ import {
   getFeesByApartmentId,
   updateApartmentFee,
 } from "../services/apartmentFeeApi";
-import { getAllFees } from "../services/feeApi";
 import "../fees.css";
 
 const loadApartments = (_, options) => getFeeApartments(options);
@@ -29,9 +29,10 @@ export default function ApartmentFeeList({ isAdmin = false }) {
   const [form, setForm] = useState(null);
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
+  const [noticeOpen, setNoticeOpen] = useState(false);
 
   const { data: apartments = [], error: apartmentError, reload: reloadApartments } = useRemote(loadApartments);
-  const { data: charges = [], loading, error: chargeError, reload } = useRemote(loadCharges, { apartmentId: apartmentFilter });
+  const { data: charges = [], loading, refreshing, error: chargeError, reload } = useRemote(loadCharges, { apartmentId: apartmentFilter });
   const openForm = form?.scope === apartmentFilter ? form : null;
   const feeNames = [...new Set(charges.map((charge) => charge.feeName))].sort();
   const visible = charges.filter((charge) => (
@@ -61,8 +62,8 @@ export default function ApartmentFeeList({ isAdmin = false }) {
     setOpening(true);
     setError("");
     try {
-      const [fees, eligibleApartments] = await Promise.all([getAllFees(), getFeeApartments()]);
-      setForm({ scope: apartmentFilter, fees, apartments: eligibleApartments });
+      const eligibleApartments = await getFeeApartments();
+      setForm({ scope: apartmentFilter, apartments: eligibleApartments });
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -81,12 +82,17 @@ export default function ApartmentFeeList({ isAdmin = false }) {
     <section className="surface fee-page apartment-fee-page">
       <header className="surface-heading fee-heading">
         <h3>Khoản thu căn hộ</h3>
-        {isAdmin && (
-          <button type="button" className="btn btn-primary" aria-haspopup="dialog" disabled={opening} onClick={add}>
-            + Thêm khoản thu
-          </button>
-        )}
+        <div className="fee-actions">
+          <button type="button" className="btn btn-secondary" aria-haspopup="dialog" onClick={() => setNoticeOpen(true)}>In thông báo thu phí</button>
+          <Link className="btn btn-secondary" to="/payments/funds">Thu quỹ</Link>
+          {isAdmin && <button type="button" className="btn btn-primary" aria-haspopup="dialog" disabled={opening} onClick={add}>+ Thêm khoản thu khác</button>}
+        </div>
       </header>
+      {noticeOpen && <FeeNoticeDialog apartments={apartments} initialApartment={apartmentFilter}
+        initialPeriod={month || charges.reduce((latest, charge) => (
+          /^\d{4}-(0[1-9]|1[0-2])$/.test(charge.feePeriod) && charge.feePeriod > latest ? charge.feePeriod : latest
+        ), "")}
+        onDismiss={() => setNoticeOpen(false)} />}
       {openForm && (
         <ApartmentFeeForm
           key={openForm.item?.apartmentFeeId ?? "new"}
@@ -94,7 +100,6 @@ export default function ApartmentFeeList({ isAdmin = false }) {
           defaultApartmentId={apartmentFilter}
           canEdit={isAdmin}
           apartments={openForm.apartments}
-          fees={openForm.fees}
           onSubmit={save}
           onCancel={() => setForm(null)}
         />
@@ -137,7 +142,8 @@ export default function ApartmentFeeList({ isAdmin = false }) {
         <p className="state-box fee-error" role="alert">{chargeError} <button type="button" className="btn btn-secondary btn-sm" onClick={reload}>Thử lại</button></p>
       )}
       {loading && <p className="state-box" role="status">Đang tải khoản thu…</p>}
-      {!loading && !chargeError && (
+      {refreshing && <p role="status">Đang cập nhật danh sách…</p>}
+      {!loading && (!chargeError || charges.length > 0) && (
         visible.length === 0 ? <p className="state-box">Không có khoản thu phù hợp.</p> : (
           <div className="table-responsive">
             <table className="data-table fee-table">
@@ -169,7 +175,7 @@ export default function ApartmentFeeList({ isAdmin = false }) {
                           Chi tiết
                         </button>
                         {charge.paymentStatus !== "PAID" && (
-                          <Link className="btn btn-primary btn-sm fee-pay-link" to={feeCollectionPath(charge)}>Thanh toán</Link>
+                          <Link className="btn btn-primary btn-sm fee-pay-link" to={charge.feeCode === "DONATION" ? `/payments/funds?feeId=${charge.feeId}` : feeCollectionPath(charge)}>Thanh toán</Link>
                         )}
                       </div>
                     </td>

@@ -27,10 +27,17 @@ CREATE TABLE `apartment_fees` (
   `apartment_id` bigint NOT NULL,
   `fee_id` bigint NOT NULL,
   `fee_period` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `amount_due` decimal(12,2) NOT NULL,
+  `contribution_no` int NOT NULL DEFAULT 0,
+  `amount_due` decimal(12,2) DEFAULT NULL,
   `due_date` date NOT NULL,
   `payment_status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UNPAID',
+  `description` text DEFAULT NULL,
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  `area_snapshot` decimal(8,2) DEFAULT NULL,
+  `motorbike_snapshot` int DEFAULT NULL,
+  `car_snapshot` int DEFAULT NULL,
   PRIMARY KEY (`apartment_fee_id`),
+  UNIQUE KEY `uq_apartment_fee_period_contribution` (`apartment_id`,`fee_id`,`fee_period`,`contribution_no`),
   KEY `idx_apartment_fees_apartment` (`apartment_id`),
   KEY `idx_apartment_fees_fee` (`fee_id`),
   CONSTRAINT `fk_apartment_fees_apartment` FOREIGN KEY (`apartment_id`) REFERENCES `apartments` (`apartment_id`),
@@ -62,6 +69,7 @@ CREATE TABLE `apartment_residents` (
   `relationship_to_head` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `move_in_date` date NOT NULL,
   `move_out_date` date DEFAULT NULL,
+  `household_split` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_apartment_residents_apartment` (`apartment_id`),
   KEY `idx_apartment_residents_resident` (`resident_id`),
@@ -93,10 +101,47 @@ CREATE TABLE `apartments` (
   `area` decimal(8,2) NOT NULL,
   `apartment_type` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `motorbike_count` int NOT NULL DEFAULT 0,
+  `car_count` int NOT NULL DEFAULT 0,
   PRIMARY KEY (`apartment_id`),
+  CONSTRAINT `chk_apartment_vehicle_counts` CHECK (motorbike_count >= 0 AND car_count >= 0),
   UNIQUE KEY `uk_apartment_number` (`apartment_number`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+
+DROP TABLE IF EXISTS `apartment_vehicles`;
+CREATE TABLE `apartment_vehicles` (
+  `vehicle_id` bigint NOT NULL AUTO_INCREMENT,
+  `apartment_id` bigint NOT NULL,
+  `plate_number` varchar(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `vehicle_type` varchar(10) NOT NULL,
+  `vehicle_model` varchar(80) DEFAULT NULL,
+  `registered_on` date NOT NULL,
+  `cancelled_on` date DEFAULT NULL,
+  `active_plate` varchar(20) CHARACTER SET ascii COLLATE ascii_bin
+    GENERATED ALWAYS AS (CASE WHEN `cancelled_on` IS NULL THEN `plate_number` END) STORED,
+  PRIMARY KEY (`vehicle_id`),
+  UNIQUE KEY `uq_apartment_vehicle_active_plate` (`active_plate`),
+  KEY `idx_apartment_vehicle_history` (`apartment_id`,`cancelled_on`,`vehicle_type`),
+  CONSTRAINT `fk_vehicle_apartment` FOREIGN KEY (`apartment_id`) REFERENCES `apartments` (`apartment_id`),
+  CONSTRAINT `chk_apartment_vehicle_type` CHECK (`vehicle_type` IN ('MOTORBIKE','CAR')),
+  CONSTRAINT `chk_apartment_vehicle_dates` CHECK (`cancelled_on` IS NULL OR `cancelled_on` >= `registered_on`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `fee_correction_audit`;
+CREATE TABLE `fee_correction_audit` (
+  `audit_id` bigint NOT NULL AUTO_INCREMENT,
+  `action_type` varchar(30) NOT NULL,
+  `original_id` bigint NOT NULL,
+  `apartment_id` bigint NOT NULL,
+  `reason` varchar(1000) NOT NULL,
+  `actor_id` bigint NOT NULL,
+  `actor_name` varchar(100) NOT NULL,
+  `corrected_at` datetime NOT NULL,
+  `refund_amount` decimal(12,2) NOT NULL DEFAULT 0,
+  `snapshot` json NOT NULL,
+  PRIMARY KEY (`audit_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `apartments`
@@ -153,7 +198,12 @@ CREATE TABLE `fees` (
   `unit_price` decimal(12,2) NOT NULL,
   `is_active` tinyint(1) DEFAULT '1',
   `description` text COLLATE utf8mb4_unicode_ci,
-  PRIMARY KEY (`fee_id`)
+  `fee_code` varchar(30) DEFAULT NULL,
+  `fee_period` varchar(20) DEFAULT NULL,
+  `open_from` date DEFAULT NULL,
+  `open_until` date DEFAULT NULL,
+  PRIMARY KEY (`fee_id`),
+  UNIQUE KEY `uq_fee_code_period` (`fee_code`, `fee_period`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -237,6 +287,7 @@ CREATE TABLE `residents` (
   `resident_id` bigint NOT NULL AUTO_INCREMENT,
   `full_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `date_of_birth` date DEFAULT NULL,
+  `date_of_death` date DEFAULT NULL,
   `gender` varchar(10) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `national_id` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `phone_number` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -297,25 +348,3 @@ UNLOCK TABLES;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
 -- Dump completed on 2026-11-10 19:42:45
-
--- Fee campaign schema extension for fresh database
--- Run ONCE on original database after backup. Stop backend first.
-ALTER TABLE apartments
-  ADD COLUMN motorbike_count INT NOT NULL DEFAULT 0,
-  ADD COLUMN car_count INT NOT NULL DEFAULT 0,
-  ADD CONSTRAINT chk_apartment_vehicle_counts CHECK (motorbike_count >= 0 AND car_count >= 0);
-ALTER TABLE fees
-  ADD COLUMN fee_code VARCHAR(30) NULL,
-  ADD COLUMN fee_period VARCHAR(20) NULL,
-  ADD COLUMN open_from DATE NULL,
-  ADD COLUMN open_until DATE NULL,
-  ADD UNIQUE KEY uq_fee_code_period (fee_code, fee_period);
-ALTER TABLE apartment_fees
-  MODIFY COLUMN amount_due DECIMAL(12,2) NULL,
-  ADD COLUMN description TEXT NULL,
-  ADD COLUMN created_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP,
-  ADD COLUMN area_snapshot DECIMAL(8,2) NULL,
-  ADD COLUMN motorbike_snapshot INT NULL,
-  ADD COLUMN car_snapshot INT NULL;
--- Existing rows have unknown actual creation time; do not invent it.
-UPDATE apartment_fees SET created_at = NULL;

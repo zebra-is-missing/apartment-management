@@ -1,4 +1,3 @@
-
 package com.apartment.backend.fee.repository;
 
 import com.apartment.backend.fee.entity.ApartmentFee;
@@ -31,6 +30,17 @@ public interface ApartmentFeeRepository
             Long feeId,
             String feePeriod
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select af from ApartmentFee af where af.feeId = :feeId and af.apartmentId in :ids order by af.apartmentFeeId")
+    List<ApartmentFee> findForFundAndApartmentsForUpdate(@Param("feeId") Long feeId,
+            @Param("ids") java.util.Collection<Long> ids);
+
+    @Query(value = "select count(*) from fees where fee_id = :feeId and fee_code = 'DONATION'", nativeQuery = true)
+    long countDonationFee(@Param("feeId") Long feeId);
+
+    @Query(value = "select count(*) from payment_details where apartment_fee_id = :id", nativeQuery = true)
+    long countPaymentDetails(@Param("id") Long id);
 
     // ===== PAYMENT MODULE =====
 

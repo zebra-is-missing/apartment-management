@@ -27,26 +27,34 @@ public class PaymentWorkspaceService {
     private static final String FIELDS = """
         af.apartment_fee_id AS apartmentFeeId, af.apartment_id AS apartmentId,
         a.apartment_number AS apartmentNumber, af.fee_id AS feeId, f.fee_name AS feeName,
-        f.fee_category AS feeCategory, af.fee_period AS feePeriod, af.amount_due AS amountDue,
+        f.fee_category AS feeCategory, f.fee_code AS feeCode, af.fee_period AS feePeriod, af.amount_due AS amountDue,
         af.due_date AS dueDate, af.payment_status AS paymentStatus,
         p.payment_id AS paymentId, p.payment_method AS paymentMethod, p.paid_at AS paidAt,
         p.received_by AS receivedBy, u.full_name AS collectorName, p.total_amount AS receiptTotal,
         pd.amount_paid AS amountPaid
         """;
 
-    public Map<String, Object> options() {
-        List<Map<String, Object>> fees = jdbc.queryForList("SELECT fee_id AS id, fee_name AS label, fee_category AS category FROM fees ORDER BY fee_name", Map.of());
+    public Map<String, Object> options(boolean excludeFunds) {
+        List<Map<String, Object>> fees = jdbc.queryForList(
+            "SELECT f.fee_id AS id, f.fee_name AS label, f.fee_category AS category, f.fee_code AS feeCode FROM fees f"
+                + " ORDER BY f.fee_name", Map.of());
         fees.forEach(f -> {
-            FeeGroup group = FeeGroup.classify((String) f.get("category"), (String) f.get("label"));
+            FeeGroup group = FeeGroup.classify((String) f.get("feeCode"), (String) f.get("category"), (String) f.get("label"));
             f.put("group", group.name());
             f.put("requirement", FeePolicy.resolve(group, (String) f.get("category")).name());
         });
+        List<Object> fundIds = excludeFunds ? fees.stream()
+            .filter(f -> FeeGroup.CONTRIBUTION.name().equals(f.get("group"))).map(f -> f.get("id")).toList() : List.of();
+        String periodFilter = fundIds.isEmpty() ? "" : " WHERE fee_id NOT IN (:fundIds)";
+        Map<String, ?> periodParams = fundIds.isEmpty() ? Map.of() : Map.of("fundIds", fundIds);
         return Map.of(
             "apartments", jdbc.queryForList("SELECT apartment_id AS id, apartment_number AS label FROM apartments ORDER BY apartment_number", Map.of()),
-            "collectors", jdbc.queryForList("SELECT user_id AS id, full_name AS label FROM users ORDER BY full_name", Map.of()),
-            "fees", fees,
-            "groups", Arrays.stream(FeeGroup.values()).map(g -> Map.of("id", g.name(), "label", g.label)).toList(),
-            "periods", jdbc.queryForList("SELECT DISTINCT fee_period AS id, fee_period AS label FROM apartment_fees ORDER BY fee_period DESC", Map.of())
+            "collectors", jdbc.queryForList("SELECT user_id AS id, full_name AS label FROM users WHERE status = 'ACTIVE' ORDER BY full_name", Map.of()),
+            "fees", excludeFunds ? fees.stream().filter(f -> !FeeGroup.CONTRIBUTION.name().equals(f.get("group"))).toList() : fees,
+            "groups", Arrays.stream(FeeGroup.values()).filter(g -> !excludeFunds || g != FeeGroup.CONTRIBUTION)
+                .map(g -> Map.of("id", g.name(), "label", g.label)).toList(),
+            "periods", jdbc.queryForList("SELECT DISTINCT fee_period AS id, fee_period AS label FROM apartment_fees"
+                + periodFilter + " ORDER BY fee_period DESC", periodParams)
         );
     }
 
@@ -118,7 +126,7 @@ public class PaymentWorkspaceService {
     static BigDecimal money(Object value) { return value == null ? BigDecimal.ZERO : new BigDecimal(value.toString()); }
 
     static void enrich(Map<String, Object> row) {
-        FeeGroup group = FeeGroup.classify((String) row.get("feeCategory"), (String) row.get("feeName"));
+        FeeGroup group = FeeGroup.classify((String) row.get("feeCode"), (String) row.get("feeCategory"), (String) row.get("feeName"));
         FeePolicy policy = FeePolicy.resolve(group, (String) row.get("feeCategory"));
         row.put("feeGroup", group.name()); row.put("requirement", policy.name());
         boolean paid = "PAID".equals(row.get("paymentStatus"));

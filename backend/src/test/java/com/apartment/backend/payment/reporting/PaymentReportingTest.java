@@ -1,9 +1,14 @@
 package com.apartment.backend.payment.reporting;
 
+import com.apartment.backend.fee.dto.FeeResponse;
+import com.apartment.backend.fee.entity.Fee;
+import com.apartment.backend.fee.repository.FeeRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import tools.jackson.databind.json.JsonMapper;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -26,6 +31,45 @@ class PaymentReportingTest {
         assertEquals(FeeGroup.CONTRIBUTION, FeeGroup.classify("VOLUNTARY", "Ủng hộ cộng đồng"));
         assertEquals(FeeGroup.WATER, FeeGroup.classify("WATER", "Đồng hồ tháng này"));
         assertEquals(FeeGroup.OTHER, FeeGroup.classify(null, "Khoản chưa phân loại"));
+    }
+
+    @Test void collectionOptionsExcludeLegacyAndCurrentFundsButHistoryCanStillFilterThem() {
+        NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
+        when(jdbc.queryForList(anyString(), anyMap())).thenReturn(List.of());
+        when(jdbc.queryForList(contains("FROM fees f"), anyMap())).thenAnswer(call -> List.of(
+            new HashMap<>(Map.of("id", 1L, "label", "Quỹ vì người nghèo", "category", "VOLUNTARY", "feeCode", "CONTRIBUTION")),
+            new HashMap<>(Map.of("id", 2L, "label", "Quỹ bảo trợ trẻ em", "category", "VOLUNTARY")),
+            new HashMap<>(Map.of("id", 3L, "label", "Quỹ mới", "category", "VOLUNTARY", "feeCode", "DONATION")),
+            new HashMap<>(Map.of("id", 4L, "label", "Phí dịch vụ", "category", "MANDATORY", "feeCode", "SERVICE"))
+        ));
+        PaymentWorkspaceService service = new PaymentWorkspaceService(jdbc);
+
+        Map<String, Object> collection = service.options(true);
+        assertEquals(List.of(Map.of("id", 4L, "label", "Phí dịch vụ", "category", "MANDATORY",
+            "feeCode", "SERVICE", "group", "SERVICE", "requirement", "MANDATORY")), collection.get("fees"));
+        assertFalse(((List<?>) collection.get("groups")).contains(Map.of("id", "CONTRIBUTION", "label", FeeGroup.CONTRIBUTION.label)));
+        verify(jdbc).queryForList(contains("WHERE fee_id NOT IN (:fundIds)"), eq(Map.of("fundIds", List.of(1L, 2L, 3L))));
+
+        Map<String, Object> history = service.options(false);
+        assertEquals(4, ((List<?>) history.get("fees")).size());
+        assertTrue(((List<?>) history.get("groups")).contains(Map.of("id", "CONTRIBUTION", "label", FeeGroup.CONTRIBUTION.label)));
+    }
+
+    @Test void fundCatalogAndLedgerAcceptLegacyFundsWithoutATypeCode() {
+        Fee legacy = new Fee();
+        legacy.setFeeName("Quỹ bảo trợ trẻ em");
+        legacy.setFeeCategory("VOLUNTARY");
+        legacy.setIsActive(true);
+        FeeRepository fees = mock(FeeRepository.class);
+        when(fees.findById(2L)).thenReturn(Optional.of(legacy));
+        NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
+        FundCollectionService service = new FundCollectionService(fees, null, null, null, null, jdbc, Clock.systemUTC());
+        assertEquals("OPEN", service.households(2L).status());
+
+        var response = new FeeResponse(2L, legacy.getFeeName(), legacy.getFeeCategory(), "FIXED", BigDecimal.ZERO,
+            true, "", null, null, null, null, "OPEN");
+        var json = JsonMapper.builder().build().valueToTree(response);
+        assertTrue(json.path("fund").asBoolean());
     }
 
     private Map<String, Object> line(long id, String group, String status, String method, String amount) {

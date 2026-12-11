@@ -26,7 +26,7 @@ def totals(report,reference,label):
 
 try:
     catalog=get('/options')
-    for key,n in [('apartments',11),('fees',10),('collectors',3)]:equal(len(catalog[key]),n,key)
+    for key,n in [('apartments',11),('fees',expected['counts']['fees']),('collectors',3)]:equal(len(catalog[key]),n,key)
     required={'SERVICE','MANAGEMENT','CONTRIBUTION','PARKING','ELECTRICITY','WATER','INTERNET'}
     if not required.issubset({fee['group'] for fee in catalog['fees']}):raise AssertionError('Thiếu nhóm phí trong catalog')
     for month in [9,10,11,12]:totals(get('/statistics',{'year':2026,'month':month,'granularity':'MONTH'}),expected['months'][f'2026-{month:02}'],f'2026-{month:02}')

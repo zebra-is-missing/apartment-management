@@ -28,6 +28,7 @@ import ApartmentList from "./features/apartments/pages/ApartmentList";
 import ApartmentDetailsPage from "./features/apartments/pages/ApartmentDetailsPage";
 
 // Payment
+import FundCollectionPage from "./features/payment/pages/FundCollectionPage";
 import FeeCollectionPage from "./features/payment/pages/FeeCollectionPage";
 import PaymentHistoryPage from "./features/payment/pages/PaymentHistoryPage";
 import PaymentStatisticsPage from "./features/payment/pages/PaymentStatisticsPage";
@@ -57,15 +58,15 @@ function FeesPage({ isAdmin }) {
 
   return (
     <div className="page-container">
-      <header className="page-header"><h2>Loại phí và khoản thu</h2></header>
-      <nav className="payment-tabs" aria-label="Loại phí và khoản thu">
+      <header className="page-header"><h2>Thiết lập phí</h2></header>
+      <nav className="payment-tabs" aria-label="Thiết lập phí">
         <button
           type="button"
           aria-pressed={page === "fees"}
           className={page === "fees" ? "active" : undefined}
           onClick={() => setPage("fees")}
         >
-          Loại phí
+          Danh mục phí
         </button>
 
         <button
@@ -74,7 +75,7 @@ function FeesPage({ isAdmin }) {
           aria-pressed={page === "apartmentFees"}
           onClick={() => setPage("apartmentFees")}
         >
-          Khoản thu
+          Khoản thu đã lập
         </button>
       </nav>
 
@@ -184,6 +185,7 @@ export default function App() {
             path="payments/collect"
             element={<FeeCollectionPage account={currentAccount} />}
           />
+          <Route path="payments/funds" element={<FundCollectionPage account={currentAccount} />} />
           <Route path="payments/debts" element={<PaymentDebtPage />} />
           <Route path="payments/history" element={<PaymentHistoryPage />} />
           <Route
@@ -194,10 +196,10 @@ export default function App() {
           {/* Apartment - dữ liệu thật */}
           <Route
             path="apartments"
-            element={<ApartmentList />}
+            element={<ApartmentList isAdmin={isAdmin} />}
           />
 
-          <Route path="apartments/:apartmentId" element={<ApartmentDetailsPage />} />
+          <Route path="apartments/:apartmentId" element={<ApartmentDetailsPage isAdmin={isAdmin} />} />
 
           <Route path="account" element={<AccountPage account={currentAccount} isAdmin={isAdmin} />} />
 

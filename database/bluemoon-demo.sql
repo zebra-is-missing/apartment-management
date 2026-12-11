@@ -77,6 +77,35 @@ INSERT INTO fees (fee_name,fee_category,calculation_type,unit_price,description)
 VALUES ('Quỹ vì người nghèo (mẫu)','VOLUNTARY','FIXED',0,'Đóng góp theo đợt, số tiền tùy tâm');
 SET @fund = LAST_INSERT_ID();
 
+-- Gán mã ổn định cho báo cáo; giữ lịch sử hai kỳ của cùng một loại phí mẫu.
+UPDATE fees SET fee_code='SERVICE',calculation_type='AREA' WHERE fee_id=@service;
+UPDATE fees SET fee_code='MANAGEMENT',calculation_type='AREA' WHERE fee_id=@management;
+UPDATE fees SET fee_code='PARKING',calculation_type='VEHICLE' WHERE fee_id IN (@motor,@car);
+UPDATE fees SET fee_code='ELECTRICITY',calculation_type='PROVIDER' WHERE fee_id=@power;
+UPDATE fees SET fee_code='WATER',calculation_type='PROVIDER' WHERE fee_id=@water;
+UPDATE fees SET fee_code='INTERNET',calculation_type='PROVIDER' WHERE fee_id=@internet;
+UPDATE fees SET fee_code='DONATION',calculation_type='DONATION',open_from=@month,open_until=LAST_DAY(@month) WHERE fee_id=@fund;
+-- BEGIN DEMO VEHICLES (biển số giả, dùng cho căn hộ mẫu)
+INSERT INTO apartment_vehicles (apartment_id, plate_number, vehicle_type, vehicle_model, registered_on)
+SELECT a.apartment_id, sample.plate_number, sample.vehicle_type, sample.vehicle_model, @today
+FROM (
+    SELECT 'BM-0601' AS apartment_number, 'DEMO0601A' AS plate_number, 'MOTORBIKE' AS vehicle_type, 'Honda Vision' AS vehicle_model
+    UNION ALL SELECT 'BM-0601', 'DEMO0601B', 'MOTORBIKE', 'Yamaha Janus'
+    UNION ALL SELECT 'BM-1201', 'DEMO1201A', 'CAR', 'Toyota Vios'
+) sample JOIN apartments a ON a.apartment_number = sample.apartment_number
+WHERE NOT EXISTS (
+    SELECT 1 FROM apartment_vehicles v WHERE v.plate_number = sample.plate_number
+);
+
+UPDATE apartments a JOIN (
+    SELECT apartment_id, SUM(vehicle_type = 'MOTORBIKE') AS motorbikes, SUM(vehicle_type = 'CAR') AS cars
+    FROM apartment_vehicles WHERE cancelled_on IS NULL GROUP BY apartment_id
+) v ON v.apartment_id = a.apartment_id
+SET a.motorbike_count = GREATEST(a.motorbike_count, v.motorbikes),
+    a.car_count = GREATEST(a.car_count, v.cars)
+WHERE a.apartment_number IN ('BM-0601', 'BM-1201');
+-- END DEMO VEHICLES
+
 -- Hai kỳ phí diện tích của ba hộ đang ở. Hộ 0601 đã nộp kỳ trước.
 INSERT INTO apartment_fees (apartment_id,fee_id,fee_period,amount_due,due_date,payment_status)
 SELECT a.apartment_id,f.fee_id,DATE_FORMAT(k.period_start,'%Y-%m'),a.area*f.unit_price,

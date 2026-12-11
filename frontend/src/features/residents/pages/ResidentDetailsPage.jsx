@@ -4,6 +4,7 @@ import { occupancyOn } from "../../apartments/apartmentOverview";
 import { formatDate } from "../../payment/utils/formatters";
 import useRemote from "../../payment/hooks/useRemote";
 import ResidenceDeclarations from "../component/ResidenceDeclarations";
+import ResidenceHistory from "../component/ResidenceHistory";
 import { residentApi } from "../api/residentApi";
 
 const getResident = ({ id }, options) => residentApi.getById(id, options);
@@ -13,9 +14,8 @@ export default function ResidentDetailsPage({ isAdmin }) {
   const [params] = useSearchParams();
   const origin = params.get("apartmentId");
   const { data: resident, loading, error, reload } = useRemote(getResident, { id: residentId });
-  const current = (resident?.apartments ?? [])
-    .filter((link) => occupancyOn(link) === "Đang cư trú")
-    .sort((left, right) => right.moveInDate.localeCompare(left.moveInDate))[0];
+  const stays = resident?.apartments ?? [];
+  const current = stays.find((link) => occupancyOn(link) === "Đang cư trú");
 
   return (
     <div className="page-container apartment-overview">
@@ -64,11 +64,10 @@ export default function ResidentDetailsPage({ isAdmin }) {
               </dl>
             ) : <p className="state-box">Chưa có căn hộ đang cư trú.</p>}
           </section>
-          {isAdmin && (
-            <div className="surface padded">
-              <ResidenceDeclarations key={resident.id} residentId={resident.id} isAdmin />
-            </div>
-          )}
+          <ResidenceHistory key={`history-${resident.id}`} residentId={resident.id} stays={stays}
+            currentLinkId={current?.linkId} isAdmin={isAdmin} deceased={resident.residencyStatus === "DECEASED"}
+            onSaved={reload} />
+          {isAdmin && <ResidenceDeclarations key={resident.id} residentId={resident.id} isAdmin />}
         </>
       )}
     </div>

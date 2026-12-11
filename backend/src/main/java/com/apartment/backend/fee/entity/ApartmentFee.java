@@ -22,6 +22,12 @@ public class ApartmentFee {
     @Column(name = "fee_period", nullable = false, length = 20)
     private String feePeriod;
 
+    @Column(name = "contribution_no", nullable = false)
+    private int contributionNo;
+
+    public int getContributionNo() { return contributionNo; }
+    public void setContributionNo(int value) { contributionNo = value; }
+
     @Column(name = "amount_due", precision = 12, scale = 2)
     private BigDecimal amountDue;
 
