@@ -12,7 +12,7 @@ import { formatCurrency, formatDate } from '../utils/formatters'
 import { cents, sumMoney } from '../utils/money'
 import { readPendingPayment, storePendingPayment, matchesReceipt } from '../utils/pendingPayment'
 import { feeCollectionPath } from '../paymentPaths'
-import { canCollect, MAX_RECEIPT_ITEMS, sameReceipt } from '../utils/collectionSelection'
+import { canCollect, isFundFee, MAX_RECEIPT_ITEMS, sameReceipt } from '../utils/collectionSelection'
 import ModalDialog from '../../../components/ui/ModalDialog'
 import '../collection.css'
 
@@ -29,7 +29,6 @@ export default function FeeCollectionPage({ account }) {
 
 function collectionBlockReason(fee) {
     if (!fee) return 'Không tìm thấy khoản thu cho căn hộ này.'
-    if (fee.feeCode === 'DONATION' && fee.paymentStatus !== 'PAID') return 'Quỹ này được ghi nhận tại màn Thu quỹ.'
     if (fee.paymentStatus === 'PAID') return 'Khoản này đã thanh toán.'
     if (fee.paymentStatus === 'PARTIAL') return 'Khoản này đã thanh toán một phần. Hệ thống chưa hỗ trợ thu số tiền còn lại.'
     if (fee.requirement === 'UNCLASSIFIED') return 'Danh mục của khoản này chưa được hỗ trợ trong luồng thanh toán.'
@@ -39,7 +38,7 @@ function collectionBlockReason(fee) {
 
 function FeeCollection({ account, initialApartmentId, targetIds }) {
     const isTargeted = targetIds.length > 0
-    const catalog = useRemote(workspaceApi.options)
+    const catalog = useRemote(workspaceApi.options, { excludeFunds: true })
     const [filters, setFilters] = useState(() => ({ apartmentId: initialApartmentId, group: '', feeId: '', period: '' }))
     const query = useMemo(() => Object.fromEntries(Object.entries(filters).filter(([,value]) => value)), [filters])
     const records = useRemote(workspaceApi.obligations, query)
@@ -61,13 +60,20 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
     const [message, setMessage] = useState({})
     const [confirming, setConfirming] = useState(false)
     const allFees = records.data ?? []
-    const fees = isTargeted ? allFees.filter(fee => targetIds.includes(fee.apartmentFeeId)) : allFees
+    const fees = allFees.filter(fee => !isFundFee(fee) && (!isTargeted || targetIds.includes(fee.apartmentFeeId)))
+    const requestedFund = targetIds.length === 1
+        ? allFees.find(fee => fee.apartmentFeeId === targetIds[0] && isFundFee(fee))
+        : null
+    const feeOptions = (catalog.data?.fees ?? []).filter(fee => !isFundFee(fee))
+    const groupOptions = catalog.data?.groups?.filter(group => group.id !== 'CONTRIBUTION')
     const targetFee = fees[0]
     const firstTarget = isTargeted ? fees.find(canCollect) : null
     const eligibleTargets = isTargeted ? fees.filter(fee => canCollect(fee) && sameReceipt(fee, firstTarget)) : []
     let targetMessage = ''
     if (isTargeted && !records.loading && !records.error && !message.success) {
-        if (targetIds.length === 1 && !eligibleTargets.length) targetMessage = collectionBlockReason(targetFee)
+        if (targetIds.length === 1 && !eligibleTargets.length) {
+            targetMessage = requestedFund ? 'Mở sổ của khoản này tại trang Thu quỹ.' : collectionBlockReason(targetFee)
+        }
         if (targetIds.length > 1 && eligibleTargets.length < targetIds.length) {
             targetMessage = `${targetIds.length - eligibleTargets.length} khoản không còn đủ điều kiện hoặc không thể thu trên cùng một phiếu.`
         }
@@ -143,7 +149,7 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
         finally { lock.current = false; setSubmitting(false) }
     }
     return <div className="page-container">
-        <div className="page-header"><div><div className="page-eyebrow">QUẢN LÝ THANH TOÁN</div><h2>Quản lý phí</h2><p className="muted-text">Theo dõi khoản thu theo căn hộ, kỳ thu và danh mục phí. Chọn khoản để ghi nhận thanh toán.</p></div><button className="btn btn-secondary" disabled={submitting || records.loading} onClick={() => { setSelected([]); records.reload(); catalog.reload() }}>Làm mới</button></div>
+        <div className="page-header"><div><div className="page-eyebrow">QUẢN LÝ THANH TOÁN</div><h2>Thu phí định kỳ</h2><p className="muted-text">Theo dõi khoản thu theo căn hộ, kỳ thu và danh mục phí. Chọn khoản để ghi nhận thanh toán.</p></div><button className="btn btn-secondary" disabled={submitting || records.loading} onClick={() => { setSelected([]); records.reload(); catalog.reload() }}>Làm mới</button></div>
         <PaymentTabs />
         <Feedback error={message.error || catalog.error || records.error} success={message.success} retry={() => { catalog.reload(); records.reload() }} />
         {pending && <div className="pending-payment" role="alert"><strong>Phiếu đang chờ đối chiếu</strong><p>Kết quả ghi nhận chưa được xác nhận. Hệ thống tạm khóa lập phiếu mới để tránh thu lại tiền.</p><button className="btn btn-primary" disabled={submitting} onClick={reconcile}>Kiểm tra kết quả</button>
@@ -157,9 +163,11 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
                         <h3>{targetIds.length === 1 ? `Khoản thu #${targetIds[0]}` : `${targetIds.length} khoản cần thu`}</h3>
                         {targetMessage && <p role="status">{targetMessage}</p>}
                     </div>
-                    <Link className="btn btn-secondary btn-sm" to={feeCollectionPath({ apartmentId: initialApartmentId })}>
-                        {initialApartmentId ? 'Xem các khoản của căn hộ' : 'Xem tất cả khoản thu'}
-                    </Link>
+                    {requestedFund
+                        ? <Link className="btn btn-secondary btn-sm" to={`/payments/funds?feeId=${requestedFund.feeId}`}>Mở sổ quỹ</Link>
+                        : <Link className="btn btn-secondary btn-sm" to={feeCollectionPath({ apartmentId: initialApartmentId })}>
+                            {initialApartmentId ? 'Xem các khoản của căn hộ' : 'Xem tất cả khoản thu'}
+                        </Link>}
                 </div>
             </section>
         ) : <section className="surface fee-filter-surface"><div className="primary-fee-filters"><label className="workspace-field primary-search-field"><span>Tìm kiếm</span><span className="search-control"><PaymentIcon name="search"/><input aria-label="Tìm khoản thu" disabled={disabled} value={search} placeholder="Tìm căn hộ, khoản phí, kỳ thu…" onChange={e=>{setSearch(e.target.value);setPage(0);setSelected([]);setConfirming(false)}}/></span></label>
@@ -167,9 +175,9 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
             <SelectField label="Kỳ thu" value={filters.period} onChange={value => update('period', value)} options={catalog.data?.periods} disabled={disabled}/>
             <SelectField label="Trạng thái" value={status} onChange={value=>{setStatus(value);setSelected([]);setConfirming(false);setPage(0)}} options={[{id:'UNPAID',label:'Chưa ghi nhận'},{id:'PAID',label:'Đã ghi nhận'}]} disabled={disabled}/>
         </div><details className="advanced-filters"><summary>Bộ lọc mở rộng{(filters.group||filters.feeId||nature||sort!=='dueDate')&&<span className="filter-active-dot">Đang áp dụng</span>}</summary><div className="workspace-filters">
-            <SelectField label="Loại phí" value={filters.group} onChange={value=>update('group',value)} options={catalog.data?.groups} disabled={disabled}/>
-            <SelectField label="Khoản thu" showSearch={false} value={filters.feeId} onChange={value=>update('feeId',value)} options={catalog.data?.fees?.filter(f=>!filters.group||f.group===filters.group)} disabled={disabled}/>
-            <label className="workspace-field"><span>Phân loại</span><select aria-label="Phân loại khoản phí" disabled={disabled} value={nature} onChange={e=>{setNature(e.target.value);setPage(0);setSelected([]);setConfirming(false)}}><option value="">Mọi phân loại</option><option value="MANDATORY">Bắt buộc</option><option value="VOLUNTARY">Tự nguyện</option><option value="UNCLASSIFIED">Chưa phân loại</option></select></label>
+            <SelectField label="Loại phí" value={filters.group} onChange={value=>update('group',value)} options={groupOptions} disabled={disabled}/>
+            <SelectField label="Khoản thu" showSearch={false} value={filters.feeId} onChange={value=>update('feeId',value)} options={feeOptions.filter(f=>!filters.group||f.group===filters.group)} disabled={disabled}/>
+            <label className="workspace-field"><span>Phân loại</span><select aria-label="Phân loại khoản phí" disabled={disabled} value={nature} onChange={e=>{setNature(e.target.value);setPage(0);setSelected([]);setConfirming(false)}}><option value="">Mọi phân loại</option><option value="MANDATORY">Bắt buộc</option>{feeOptions.some(fee => fee.requirement === 'VOLUNTARY') && <option value="VOLUNTARY">Tự nguyện</option>}<option value="UNCLASSIFIED">Chưa phân loại</option></select></label>
             <label className="workspace-field"><span>Sắp xếp</span><select aria-label="Sắp xếp khoản phí" disabled={disabled} value={sort} onChange={e=>{setSort(e.target.value);setPage(0)}}><option value="dueDate">Hạn đóng tăng dần</option><option value="apartmentNumber">Theo căn hộ</option><option value="amount">Số tiền giảm dần</option></select></label>
         </div></details><div className="fee-summary"><strong>{records.loading?'Đang tải…':records.error?'—':`${visible.length} khoản`}</strong><span>Còn phải thu bắt buộc <b>{records.loading||records.error?'—':formatCurrency(sumMoney(requiredRows.map(r=>r.outstandingAmount)))}</b></span><span className="summary-hint">Ưu tiên chưa thanh toán · theo bộ lọc</span></div></section>}
         {chosen.length>0&&<div className="selected-toolbar"><strong>Đã chọn {chosen.length} khoản · {formatCurrency(total)}</strong><a className="btn btn-soft btn-sm" href="#checkout-ui">Xem phiếu thu →</a></div>}
@@ -180,7 +188,7 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
                 return <tr key={fee.apartmentFeeId} className={checked ? 'row-selected' : ''}>
                     <td><input aria-label={`Chọn ${readableLabel(fee.feeName)} căn ${readableLabel(fee.apartmentNumber)}`} type="checkbox" checked={checked} disabled={!canCollect(fee) || disabled || !sameReceipt(fee, isTargeted ? firstTarget : chosen[0])} onChange={() => toggle(fee)} /></td>
                     <td><div className="identity"><span className="fee-icon tone-purple"><PaymentIcon name="building" size={18}/></span><strong>{readableLabel(fee.apartmentNumber)}</strong></div></td><td><div className="fee-label"><FeeSticker group={fee.feeGroup} name={fee.feeName}/><div><div className="fee-name">{readableLabel(fee.feeName)}</div><NatureBadge requirement={fee.requirement}/></div></div></td>
-                    <td>{fee.feePeriod}</td><td className="text-right">{optional ? 'Tùy tâm' : fee.requirement==='UNCLASSIFIED'?'—':fee.amountDue == null ? 'Chờ nhập số tiền' : formatCurrency(fee.outstandingAmount)}</td><td><span className={`badge ${paid?'badge-paid':'badge-unpaid'}`}>{paid?'Đã ghi nhận':optional?'Chưa đóng góp':'Chưa đóng'}</span><div className={fee.overdue?'overdue-text':'muted-text'}>{optional?'Theo đợt':fee.overdue?`Quá hạn ${fee.overdueDays} ngày`:formatDate(fee.dueDate)}</div></td><td>{fee.feeCode === 'DONATION' && !paid ? <Link className="btn btn-secondary btn-sm" to={`/payments/funds?feeId=${fee.feeId}`}>Thu quỹ</Link> : <button className="icon-btn" type="button" aria-haspopup="dialog" aria-label={`Xem khoản ${fee.apartmentFeeId}`} onClick={()=>setDetail(fee)}><PaymentIcon name="eye" size={18}/></button>}</td>
+                    <td>{fee.feePeriod}</td><td className="text-right">{optional ? 'Tùy tâm' : fee.requirement==='UNCLASSIFIED'?'—':fee.amountDue == null ? 'Chờ nhập số tiền' : formatCurrency(fee.outstandingAmount)}</td><td><span className={`badge ${paid?'badge-paid':'badge-unpaid'}`}>{paid?'Đã ghi nhận':optional?'Chưa đóng góp':'Chưa đóng'}</span><div className={fee.overdue?'overdue-text':'muted-text'}>{optional?'Theo đợt':fee.overdue?`Quá hạn ${fee.overdueDays} ngày`:formatDate(fee.dueDate)}</div></td><td><button className="icon-btn" type="button" aria-haspopup="dialog" aria-label={`Xem khoản ${fee.apartmentFeeId}`} onClick={()=>setDetail(fee)}><PaymentIcon name="eye" size={18}/></button></td>
                 </tr>
             })}</tbody></table></div>}
         <div className="table-pagination"><span>{visible.length?`${pageIndex*10+1}–${Math.min((pageIndex+1)*10,visible.length)}`:'0'} / {records.error?'—':visible.length} khoản</span><div><button className="btn btn-secondary btn-sm" disabled={!pageIndex} onClick={()=>setPage(pageIndex-1)}>Trước</button> <button className="btn btn-secondary btn-sm" disabled={(pageIndex+1)*10>=visible.length} onClick={()=>setPage(pageIndex+1)}>Sau</button></div></div>

@@ -27,6 +27,7 @@ CREATE TABLE `apartment_fees` (
   `apartment_id` bigint NOT NULL,
   `fee_id` bigint NOT NULL,
   `fee_period` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `contribution_no` int NOT NULL DEFAULT 0,
   `amount_due` decimal(12,2) DEFAULT NULL,
   `due_date` date NOT NULL,
   `payment_status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UNPAID',
@@ -36,6 +37,7 @@ CREATE TABLE `apartment_fees` (
   `motorbike_snapshot` int DEFAULT NULL,
   `car_snapshot` int DEFAULT NULL,
   PRIMARY KEY (`apartment_fee_id`),
+  UNIQUE KEY `uq_apartment_fee_period_contribution` (`apartment_id`,`fee_id`,`fee_period`,`contribution_no`),
   KEY `idx_apartment_fees_apartment` (`apartment_id`),
   KEY `idx_apartment_fees_fee` (`fee_id`),
   CONSTRAINT `fk_apartment_fees_apartment` FOREIGN KEY (`apartment_id`) REFERENCES `apartments` (`apartment_id`),
@@ -106,6 +108,40 @@ CREATE TABLE `apartments` (
   UNIQUE KEY `uk_apartment_number` (`apartment_number`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+
+DROP TABLE IF EXISTS `apartment_vehicles`;
+CREATE TABLE `apartment_vehicles` (
+  `vehicle_id` bigint NOT NULL AUTO_INCREMENT,
+  `apartment_id` bigint NOT NULL,
+  `plate_number` varchar(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `vehicle_type` varchar(10) NOT NULL,
+  `vehicle_model` varchar(80) DEFAULT NULL,
+  `registered_on` date NOT NULL,
+  `cancelled_on` date DEFAULT NULL,
+  `active_plate` varchar(20) CHARACTER SET ascii COLLATE ascii_bin
+    GENERATED ALWAYS AS (CASE WHEN `cancelled_on` IS NULL THEN `plate_number` END) STORED,
+  PRIMARY KEY (`vehicle_id`),
+  UNIQUE KEY `uq_apartment_vehicle_active_plate` (`active_plate`),
+  KEY `idx_apartment_vehicle_history` (`apartment_id`,`cancelled_on`,`vehicle_type`),
+  CONSTRAINT `fk_vehicle_apartment` FOREIGN KEY (`apartment_id`) REFERENCES `apartments` (`apartment_id`),
+  CONSTRAINT `chk_apartment_vehicle_type` CHECK (`vehicle_type` IN ('MOTORBIKE','CAR')),
+  CONSTRAINT `chk_apartment_vehicle_dates` CHECK (`cancelled_on` IS NULL OR `cancelled_on` >= `registered_on`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `fee_correction_audit`;
+CREATE TABLE `fee_correction_audit` (
+  `audit_id` bigint NOT NULL AUTO_INCREMENT,
+  `action_type` varchar(30) NOT NULL,
+  `original_id` bigint NOT NULL,
+  `apartment_id` bigint NOT NULL,
+  `reason` varchar(1000) NOT NULL,
+  `actor_id` bigint NOT NULL,
+  `actor_name` varchar(100) NOT NULL,
+  `corrected_at` datetime NOT NULL,
+  `refund_amount` decimal(12,2) NOT NULL DEFAULT 0,
+  `snapshot` json NOT NULL,
+  PRIMARY KEY (`audit_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `apartments`

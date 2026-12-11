@@ -159,7 +159,7 @@ public class FundCollectionService {
 
     private static Fee donation(Optional<Fee> found) {
         Fee fee = found.orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy quỹ."));
-        if (!"DONATION".equals(fee.getFeeCode()) || !"VOLUNTARY".equals(fee.getFeeCategory()))
+        if (FeeGroup.classify(fee.getFeeCode(), fee.getFeeCategory(), fee.getFeeName()) != FeeGroup.CONTRIBUTION)
             throw error(HttpStatus.BAD_REQUEST, "Chỉ hỗ trợ quỹ quyên góp tự nguyện.");
         return fee;
     }

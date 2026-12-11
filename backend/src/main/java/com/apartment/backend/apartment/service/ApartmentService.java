@@ -74,6 +74,13 @@ public class ApartmentService {
             );
         }
 
+        if ((request.getMotorbikeCount() != null
+                && request.getMotorbikeCount().longValue() < repository.countRegisteredVehicles(id, "MOTORBIKE"))
+                || (request.getCarCount() != null
+                && request.getCarCount().longValue() < repository.countRegisteredVehicles(id, "CAR"))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Số lượng xe không thể thấp hơn số biển số đang đăng ký.");
+        }
         applyDetails(apartment, number, request);
         return repository.save(apartment);
     }
@@ -113,6 +120,6 @@ public class ApartmentService {
 
     private ResponseStatusException apartmentInUse() {
         return new ResponseStatusException(HttpStatus.CONFLICT,
-                "Chỉ có thể xóa căn hộ nhập nhầm chưa có lịch sử cư trú hoặc thu phí.");
+                "Chỉ có thể xóa căn hộ nhập nhầm chưa có lịch sử cư trú, đăng ký xe hoặc thu phí.");
     }
 }

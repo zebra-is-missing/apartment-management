@@ -22,9 +22,16 @@ public interface ApartmentRepository
                 SELECT 1 FROM apartment_residents WHERE apartment_id = :id
                 UNION ALL SELECT 1 FROM apartment_fees WHERE apartment_id = :id
                 UNION ALL SELECT 1 FROM payments WHERE apartment_id = :id
+                UNION ALL SELECT 1 FROM apartment_vehicles WHERE apartment_id = :id
             ) THEN 1 ELSE 0 END
             """, nativeQuery = true)
     int hasReferences(@Param("id") Long id);
+
+    @Query(value = """
+            SELECT COUNT(*) FROM apartment_vehicles
+            WHERE apartment_id = :id AND vehicle_type = :type AND cancelled_on IS NULL
+            """, nativeQuery = true)
+    long countRegisteredVehicles(@Param("id") Long id, @Param("type") String type);
 
     boolean existsByApartmentNumber(String apartmentNumber);
 

@@ -1,10 +1,120 @@
-.fund-page .fund-filter { display: grid; gap: 12px; }
-.fund-filter .workspace-field { max-width: 600px; }
-.fund-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
-.fund-toolbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: end; gap: 12px; margin: 12px 0 18px; }
-.fund-table { min-width: 800px; }
-.fund-table .fund-amount { width: 150px; max-width: 100%; border: 1px solid #b8c4d4; border-radius: 8px; padding: 8px 10px; text-align: right; font: inherit; }
-.fund-receipt { display: block; margin-top: 5px; }
-.fund-save { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 16px; }
-.fund-save > div { margin-right: auto; }
-.fund-save p { margin: 4px 0 0; }
+.dashboard-shell .fund-page {
+    --fund-panel-padding: clamp(12px, 2vw, 20px);
+    gap: 16px;
+}
+
+.fund-page .page-header,
+.fund-ledger .surface-heading {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+}
+
+.fund-page .fund-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 12px 20px;
+    padding: var(--fund-panel-padding);
+}
+
+.fund-filter .workspace-field {
+    flex: 1 1 20rem;
+    max-width: 36rem;
+}
+
+.fund-filter p {
+    flex: 1 1 14rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.fund-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: 12px;
+}
+
+.fund-metrics .metric {
+    gap: 10px;
+    padding: var(--fund-panel-padding);
+}
+
+.fund-ledger .surface-heading,
+.fund-toolbar,
+.fund-save {
+    padding: var(--fund-panel-padding);
+}
+
+.fund-toolbar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    align-items: end;
+    gap: 12px;
+    padding-top: 0;
+    overflow-wrap: anywhere;
+}
+
+.dashboard-shell .fund-toolbar input[type="search"] {
+    min-height: 41px;
+}
+
+.fund-ledger .table-responsive:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+}
+
+.fund-table {
+    min-width: 40rem;
+}
+
+.dashboard-shell .fund-table :is(th, td) {
+    padding: 10px 12px;
+}
+
+.dashboard-shell .fund-table th,
+.dashboard-shell .fund-table td:nth-child(3),
+.dashboard-shell .fund-table td:last-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.fund-table .fund-amount {
+    width: 8rem;
+    max-width: 100%;
+    border: 1px solid #b8c4d4;
+    border-radius: 8px;
+    padding: 8px 10px;
+    text-align: right;
+    font: inherit;
+}
+
+.fund-receipt {
+    display: block;
+    margin-top: 5px;
+}
+
+.fund-ledger > p[role="alert"] {
+    margin-inline: var(--fund-panel-padding);
+}
+
+.fund-save {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    border-top: 1px solid var(--border);
+}
+
+.fund-save > div {
+    flex: 1 1 14rem;
+    overflow-wrap: anywhere;
+}
+
+.fund-save p {
+    margin: 4px 0 0;
+}
+
+.dashboard-shell .fund-page .state-box {
+    margin: 0;
+    padding: 20px var(--fund-panel-padding);
+}

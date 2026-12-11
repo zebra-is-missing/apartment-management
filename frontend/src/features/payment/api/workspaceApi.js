@@ -1,6 +1,6 @@
 import client from '../../../api/axiosClient'
 export const workspaceApi = {
-    options: (_params, config) => client.get('/payment-workspace/options', config),
+    options: (params, config) => client.get('/payment-workspace/options', { ...config, params }),
     obligations: (params, config) => client.get('/payment-workspace/obligations', { ...config, params }),
     history: (params, config) => client.get('/payment-workspace/history', { ...config, params }),
     statistics: (params, config) => client.get('/payment-workspace/statistics', { ...config, params }),

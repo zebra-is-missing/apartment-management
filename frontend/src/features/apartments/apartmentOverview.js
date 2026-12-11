@@ -4,7 +4,11 @@ import { sumMoney } from "../payment/utils/money";
 
 const localDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
 
-export function occupancyOn(link, day = localDate.format(new Date())) {
+export function residenceDate() {
+  return localDate.format(new Date());
+}
+
+export function occupancyOn(link, day = residenceDate()) {
   if (!link?.moveInDate) return "Chưa rõ";
   if (link.moveInDate > day) return "Sắp vào ở";
   if (link.moveOutDate && link.moveOutDate <= day) return "Đã chuyển đi";
@@ -23,7 +27,7 @@ export async function loadOccupancy({ enabled }, options) {
   if (!enabled) return null;
   const records = await residentApi.getAll(options);
   const byApartment = new Map();
-  const day = localDate.format(new Date());
+  const day = residenceDate();
 
   for (const resident of records) {
     for (const link of resident.apartments ?? []) {

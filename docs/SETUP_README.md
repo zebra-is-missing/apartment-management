@@ -60,6 +60,8 @@ Set `DB_PASSWORD` in the backend terminal (prefer secure input) and run `./gradl
 
 Với cơ sở dữ liệu đã tạo trước khi có lịch sử biến động cư trú, hãy chạy một lần `database/migrations/20261210_residence_history.sql` trên cơ sở dữ liệu hiện tại trước khi khởi động backend mới. Dữ liệu cài mới từ `database/schema.sql` đã có các cột này.
 
+Với cơ sở dữ liệu đang dùng, sao lưu dữ liệu và dừng backend trước khi chạy `database/migrations/20261211_fund_and_vehicles.sql` trên đúng database. Tệp này bổ sung số thứ tự đóng góp, bảng kiểm toán chỉnh sửa phiếu thu và bảng đăng ký xe. Nếu kết quả `legacy_duplicate_charges_require_review` là `1`, cần kiểm tra các khoản trùng trước khi áp dụng ràng buộc duy nhất. Cài mới từ `database/schema.sql` đã có các phần này.
+
 **Do not use `docker compose down -v` unless you intend to delete all MySQL data stored in the project volume.**
 
 ### Cấp quyền Ban quản trị lần đầu

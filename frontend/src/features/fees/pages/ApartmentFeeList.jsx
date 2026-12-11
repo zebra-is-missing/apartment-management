@@ -4,7 +4,7 @@ import { apartmentPath } from "../../apartments/apartmentPaths";
 import useRemote from "../../payment/hooks/useRemote";
 import { feeCollectionPath } from "../../payment/paymentPaths";
 import ApartmentFeeForm from "../components/ApartmentFeeForm";
-import { printFeeNotice } from "../components/printFeeNotice";
+import FeeNoticeDialog from "../components/FeeNoticeDialog";
 import { categories, paymentStatuses, period, money, date, errorText } from "../feeUi";
 import {
   createApartmentFee,
@@ -29,6 +29,7 @@ export default function ApartmentFeeList({ isAdmin = false }) {
   const [form, setForm] = useState(null);
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
+  const [noticeOpen, setNoticeOpen] = useState(false);
 
   const { data: apartments = [], error: apartmentError, reload: reloadApartments } = useRemote(loadApartments);
   const { data: charges = [], loading, refreshing, error: chargeError, reload } = useRemote(loadCharges, { apartmentId: apartmentFilter });
@@ -57,15 +58,6 @@ export default function ApartmentFeeList({ isAdmin = false }) {
     });
   }
 
-  async function printNotice() {
-    setError("");
-    try {
-      const apartment = apartments.find(a => String(a.apartmentId) === apartmentFilter);
-      if (!apartment || !month) throw new Error("Vui lòng chọn căn hộ và kỳ thu.");
-      await printFeeNotice(apartmentFilter, month, apartment.apartmentNumber);
-    } catch (err) { setError(errorText(err)); }
-  }
-
   async function add() {
     setOpening(true);
     setError("");
@@ -91,11 +83,16 @@ export default function ApartmentFeeList({ isAdmin = false }) {
       <header className="surface-heading fee-heading">
         <h3>Khoản thu căn hộ</h3>
         <div className="fee-actions">
-          <button type="button" className="btn btn-secondary" disabled={!apartmentFilter || !month || loading} onClick={printNotice}>In thông báo thu phí</button>
+          <button type="button" className="btn btn-secondary" aria-haspopup="dialog" onClick={() => setNoticeOpen(true)}>In thông báo thu phí</button>
           <Link className="btn btn-secondary" to="/payments/funds">Thu quỹ</Link>
           {isAdmin && <button type="button" className="btn btn-primary" aria-haspopup="dialog" disabled={opening} onClick={add}>+ Thêm khoản thu khác</button>}
         </div>
       </header>
+      {noticeOpen && <FeeNoticeDialog apartments={apartments} initialApartment={apartmentFilter}
+        initialPeriod={month || charges.reduce((latest, charge) => (
+          /^\d{4}-(0[1-9]|1[0-2])$/.test(charge.feePeriod) && charge.feePeriod > latest ? charge.feePeriod : latest
+        ), "")}
+        onDismiss={() => setNoticeOpen(false)} />}
       {openForm && (
         <ApartmentFeeForm
           key={openForm.item?.apartmentFeeId ?? "new"}

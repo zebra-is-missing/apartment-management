@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { PaymentTabs, Metric } from '../components/DashboardUI'
+import { Metric } from '../components/DashboardUI'
 import { Feedback } from '../components/WorkspaceControls'
 import { workspaceApi } from '../api/workspaceApi'
 import { getAllFees } from '../../fees/services/feeApi'
@@ -8,6 +8,7 @@ import { date, feeStatuses } from '../../fees/feeUi'
 import useRemote from '../hooks/useRemote'
 import { formatCurrency } from '../utils/formatters'
 import { cents, sumMoney } from '../utils/money'
+import { isFundFee } from '../utils/collectionSelection'
 import '../collection.css'
 import './FundCollectionPage.css'
 
@@ -20,14 +21,13 @@ export default function FundCollectionPage({ account }) {
     const [params, setParams] = useSearchParams()
     const feeId = params.get('feeId') || ''
     const catalog = useRemote(loadFunds)
-    const funds = (catalog.data ?? []).filter(f => f.feeCode === 'DONATION' && f.feeCategory === 'VOLUNTARY')
+    const funds = (catalog.data ?? []).filter(isFundFee)
     const [busy, setBusy] = useState(false)
     const selected = funds.find(f => String(f.feeId) === feeId)
     return <div className="page-container fund-page">
         <div className="page-header"><div><div className="page-eyebrow">QUẢN LÝ THANH TOÁN</div><h2>Thu quỹ</h2>
             <p className="muted-text">Chọn quỹ và nhập trực tiếp số tiền thực nhận của từng hộ. Không cần tạo khoản thu trước.</p></div>
             <button className="btn btn-secondary" disabled={busy || catalog.loading} onClick={catalog.reload}>Làm mới danh mục</button></div>
-        <PaymentTabs />
         <Feedback error={catalog.error} retry={catalog.reload}/>
         <section className="surface fund-filter">
             <label className="workspace-field"><span>Quỹ quyên góp</span>
@@ -40,8 +40,8 @@ export default function FundCollectionPage({ account }) {
                     {funds.map(f => <option key={f.feeId} value={f.feeId}>{f.feeName} · #{f.feeId} · {feeStatuses[f.status] ?? f.status}</option>)}
                 </select>
             </label>
-            {selected && <p className="muted-text">Thời gian mở: {date(selected.openFrom)} – {date(selected.openUntil)}</p>}
-            {!catalog.loading && !catalog.error && !funds.length && <p>Chưa có quỹ. Ban quản trị có thể tạo quỹ tại <Link to="/fees">Loại phí</Link>.</p>}
+            {(selected?.openFrom || selected?.openUntil) && <p className="muted-text">Thời gian mở: {date(selected.openFrom)} – {date(selected.openUntil)}</p>}
+            {!catalog.loading && !catalog.error && !funds.length && <p>Chưa có quỹ. Ban quản trị có thể tạo quỹ tại <Link to="/fees">Thiết lập phí</Link>.</p>}
         </section>
         {feeId && (selected || catalog.loading || catalog.error) ? <FundLedger key={feeId} feeId={feeId} account={account} setParentBusy={setBusy}/>
             : !catalog.loading && !catalog.error && feeId ? <p className="state-box">Không tìm thấy quỹ trong danh mục.</p>
@@ -73,7 +73,12 @@ function FundLedger({ feeId, account, setParentBusy }) {
     async function save(event) {
         event.preventDefault()
         if (lock.current || disabled || invalid || !chosen.length || chosen.length > 100) return
-        const items = chosen.map(row => ({ apartmentId: row.apartmentId, amount: Number(amounts[row.apartmentId]) }))
+        const items = chosen.map(row => ({
+            apartmentId: row.apartmentId,
+            amount: Number(amounts[row.apartmentId]),
+            expectedCollected: row.collectedAmount,
+            expectedLastPaymentId: row.paymentId,
+        }))
         if (!window.confirm(`Xác nhận đã thực nhận ${formatCurrency(total)} từ ${items.length} hộ?`)) return
         lock.current = true; setSaving(true); setParentBusy(true); setMessage({})
         try {
@@ -108,7 +113,7 @@ function FundLedger({ feeId, account, setParentBusy }) {
                     <label className="workspace-field"><span>Phương thức (cho lần lưu này)</span><select value={method} disabled={disabled} onChange={e=>setMethod(e.target.value)}><option value="CASH">Tiền mặt</option><option value="BANK_TRANSFER">Chuyển khoản</option></select></label>
                     <div><span className="muted-text">Người thu</span><br/><strong>{account?.fullName || account?.username || 'Tài khoản hiện tại'}</strong></div>
                 </div>
-                <div className="table-responsive"><table className="data-table fund-table"><thead><tr><th>STT</th><th>Căn hộ</th><th>Chủ hộ</th><th>Đã đóng (VND)</th><th>Nhập số tiền (VND)</th><th>Trạng thái / Phiếu thu</th></tr></thead>
+                <div className="table-responsive" role="region" aria-label="Sổ thu theo căn hộ" tabIndex={0}><table className="data-table fund-table"><thead><tr><th>STT</th><th>Căn hộ</th><th>Chủ hộ</th><th>Đã đóng (VND)</th><th>Nhập số tiền (VND)</th><th>Trạng thái / Phiếu thu</th></tr></thead>
                     <tbody>{visible.map((row, index) => <tr key={row.apartmentId}>
                         <td>{index + 1}</td><td><strong>{row.apartmentNumber}</strong></td><td>{row.headName || '—'}</td>
                         <td className="text-right">{formatCurrency(row.collectedAmount)}</td>
