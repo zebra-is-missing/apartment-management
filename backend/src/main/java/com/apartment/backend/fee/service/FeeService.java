@@ -60,7 +60,7 @@ public class FeeService {
             fee.setOpenUntil(r.openUntil());
             return response(fees.save(fee), List.of());
         }
-        var period = month(r.feePeriod());
+        var period = billableMonth(r.feePeriod());
         fee.setFeePeriod(period.toString());
         if (fees.existsByFeeCodeAndFeePeriod(code, period.toString()))
             throw conflict("Loại phí đã tồn tại trong kỳ thu này");

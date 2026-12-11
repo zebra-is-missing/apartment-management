@@ -119,6 +119,10 @@ public Payment confirmPayment(
 
            Fee type = types.get(apartmentFee.getFeeId());
            if (type == null) throw new IllegalArgumentException("Không tìm thấy loại phí.");
+           if (type.getFeeCode() != null && Set.of("SERVICE", "MANAGEMENT", "PARKING", "ELECTRICITY", "WATER", "INTERNET", "OTHER").contains(type.getFeeCode())
+                   && apartmentFee.getFeePeriod() != null && apartmentFee.getFeePeriod().matches("[0-9]{4}-(0[1-9]|1[0-2])")
+                   && !java.time.YearMonth.parse(apartmentFee.getFeePeriod()).isBefore(java.time.YearMonth.now(clock)))
+               throw new IllegalArgumentException("Chưa đến kỳ mở khoản thu");
            if ("DONATION".equals(type.getFeeCode())) throw new IllegalArgumentException("Vui lòng ghi nhận quỹ này tại màn Thu quỹ.");
            if (FeePolicy.resolve(FeeGroup.classify(type.getFeeCode(), type.getFeeCategory(), type.getFeeName()), type.getFeeCategory()) != FeePolicy.MANDATORY)
                throw new IllegalArgumentException("Chỉ lập phiếu bắt buộc cho khoản phí bắt buộc.");

@@ -11,5 +11,7 @@ public record FundCollectionRequest(
         @NotNull PaymentMethod paymentMethod,
         @NotEmpty @Size(max = 100) List<@NotNull @Valid Item> items) {
     public record Item(@NotNull @Positive Long apartmentId,
-            @NotNull @Positive @Digits(integer = 10, fraction = 2) BigDecimal amount) {}
+            @NotNull @Positive @Digits(integer = 10, fraction = 2) BigDecimal amount,
+            @NotNull @PositiveOrZero BigDecimal expectedCollected,
+            @Positive Long expectedLastPaymentId) {}
 }

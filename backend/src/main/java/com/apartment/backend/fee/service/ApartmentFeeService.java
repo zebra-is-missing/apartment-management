@@ -58,6 +58,7 @@ public class ApartmentFeeService {
         FeeApartment a = apartments.findAll().stream().filter(x -> x.apartmentId().equals(r.apartmentId())).findFirst()
                 .orElseThrow(() -> bad("Căn hộ chưa được đăng ký"));
         BigDecimal amount = money(r.amountDue(), true);
+        YearMonth period = "OTHER".equals(r.category()) ? billableMonth(r.feePeriod()) : null;
         Fee fee;
         if ("VOLUNTARY".equals(r.category())) {
             throw bad("Hãy sử dụng màn Thu quỹ để ghi nhận đóng góp trực tiếp.");
@@ -78,7 +79,6 @@ public class ApartmentFeeService {
                     });
         } else
             throw bad("Khoản bắt buộc được tạo tự động từ loại phí");
-        YearMonth period = YearMonth.from(today());
         if (charges.existsByApartmentIdAndFeeIdAndFeePeriod(a.apartmentId(), fee.getFeeId(), period.toString()))
             throw conflict("Căn hộ đã có khoản thu này trong kỳ");
         ApartmentFee c = new ApartmentFee();
@@ -97,10 +97,14 @@ public class ApartmentFeeService {
         ApartmentFee c = charges.findAllByIdsForUpdate(List.of(id)).stream().findFirst()
                 .orElseThrow(() -> missing("Không tìm thấy khoản thu"));
         Fee fee = fees.findById(c.getFeeId()).orElseThrow(() -> missing("Không tìm thấy loại phí"));
-        if (!(provider(fee.getFeeCode()) || "OTHER".equals(fee.getFeeCode())) || "PAID".equals(c.getPaymentStatus())
+        if (!(provider(fee.getFeeCode()) || "OTHER".equals(fee.getFeeCode())) || ("PAID".equals(c.getPaymentStatus()) && !zeroProvider(fee, c))
                 || "PARTIAL".equals(c.getPaymentStatus()))
             throw conflict("Không thể sửa số tiền khoản thu này");
-        c.setAmountDue(money(r.amountDue(), "OTHER".equals(fee.getFeeCode())));
+        if (charges.countPaymentDetails(id) > 0) throw conflict("Khoản đã phát sinh thanh toán");
+        if (provider(fee.getFeeCode()) || "OTHER".equals(fee.getFeeCode())) billableMonth(c.getFeePeriod());
+        BigDecimal amount = money(r.amountDue(), "OTHER".equals(fee.getFeeCode()));
+        if (provider(fee.getFeeCode())) setUtilityAmount(c, amount);
+        else c.setAmountDue(amount);
         return responses(List.of(charges.save(c))).get(0);
     }
 
@@ -135,7 +139,7 @@ public class ApartmentFeeService {
                 a == null ? "#" + c.getApartmentId() : a.apartmentNumber(), f.getFeeName(), f.getFeeCode(),
                 f.getFeeCategory(), f.getCalculationType(), c.getDescription(), c.getCreatedAt(),
                 c.getAreaSnapshot(), c.getMotorbikeSnapshot(), c.getCarSnapshot(),
-                (provider(f.getFeeCode()) || "OTHER".equals(f.getFeeCode())) && !Set.of("PAID", "PARTIAL").contains(c.getPaymentStatus()));
+                (provider(f.getFeeCode()) || "OTHER".equals(f.getFeeCode())) && (!Set.of("PAID", "PARTIAL").contains(c.getPaymentStatus()) || zeroProvider(f, c) && "PAID".equals(c.getPaymentStatus())));
     }
 
 @Transactional(readOnly = true)
@@ -209,8 +213,11 @@ public int bulkUpdateUtilityFees(BulkUtilityFeeRequest request) {
             throw bad("Khoản thu không thuộc loại phí đang nhập");
         }
 
+        billableMonth(charge.getFeePeriod());
+        if (charges.countPaymentDetails(charge.getApartmentFeeId()) > 0) throw conflict("Khoản đã phát sinh thanh toán");
+
         // Không sửa khoản đã phát sinh thanh toán
-        if ("PAID".equals(charge.getPaymentStatus())
+        if (("PAID".equals(charge.getPaymentStatus()) && !zeroProvider(fee, charge))
                 || "PARTIAL".equals(charge.getPaymentStatus())) {
 
             throw conflict(
@@ -231,9 +238,7 @@ public int bulkUpdateUtilityFees(BulkUtilityFeeRequest request) {
             );
         }
 
-        charge.setAmountDue(
-                money(item.amountDue(), false)
-        );
+        setUtilityAmount(charge, money(item.amountDue(), false));
     }
 
     // 6. Lưu toàn bộ thay đổi

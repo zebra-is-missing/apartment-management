@@ -39,6 +39,9 @@ public interface ApartmentFeeRepository
     @Query(value = "select count(*) from fees where fee_id = :feeId and fee_code = 'DONATION'", nativeQuery = true)
     long countDonationFee(@Param("feeId") Long feeId);
 
+    @Query(value = "select count(*) from payment_details where apartment_fee_id = :id", nativeQuery = true)
+    long countPaymentDetails(@Param("id") Long id);
+
     // ===== PAYMENT MODULE =====
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

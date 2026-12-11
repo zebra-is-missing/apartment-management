@@ -43,6 +43,10 @@ class PaymentServiceImplTest {
    @Autowired
 
    private ApartmentFeeRepository apartmentFeeRepository;
+   @Autowired
+   private com.apartment.backend.payment.reporting.FeeCorrectionService corrections;
+   @Autowired
+   private com.apartment.backend.payment.reporting.FundCollectionService fundCollection;
    @PersistenceContext
 
    private EntityManager entityManager;
@@ -59,6 +63,7 @@ class PaymentServiceImplTest {
    void setUp() {
        Object database = entityManager.createNativeQuery("SELECT DATABASE()").getSingleResult();
        assertEquals("apartment_junit_test", database, "Không được xóa dữ liệu ngoài DB JUnit");
+       entityManager.createNativeQuery("DELETE FROM fee_correction_audit").executeUpdate();
        entityManager.createNativeQuery("DELETE FROM payment_details").executeUpdate();
        entityManager.createNativeQuery("DELETE FROM payments").executeUpdate();
        entityManager.createNativeQuery("DELETE FROM apartment_fees").executeUpdate();
@@ -88,12 +93,12 @@ class PaymentServiceImplTest {
            );
            feeIds.add(feeId);
        }
-       insertApartmentFee(apartmentId, feeIds.get(0), "2025-01", new BigDecimal("500000.00"), "UNPAID");
-       insertApartmentFee(apartmentId, feeIds.get(1), "2025-02", new BigDecimal("150000.00"), "UNPAID");
-       insertApartmentFee(apartmentId, feeIds.get(2), "2025-03", new BigDecimal("100000.00"), "UNPAID");
-       insertApartmentFee(apartmentId, feeIds.get(3), "2025-04", new BigDecimal("200000.00"), "PAID");
-       insertApartmentFee(otherApartmentId, feeIds.get(4), "2025-05", new BigDecimal("250000.00"), "UNPAID");
-       insertApartmentFee(otherApartmentId, feeIds.get(5), "2025-06", new BigDecimal("300000.00"), "PAID");
+       insertApartmentFee(apartmentId, feeIds.get(0), "2024-01", new BigDecimal("500000.00"), "UNPAID");
+       insertApartmentFee(apartmentId, feeIds.get(1), "2024-02", new BigDecimal("150000.00"), "UNPAID");
+       insertApartmentFee(apartmentId, feeIds.get(2), "2024-03", new BigDecimal("100000.00"), "UNPAID");
+       insertApartmentFee(apartmentId, feeIds.get(3), "2024-04", new BigDecimal("200000.00"), "PAID");
+       insertApartmentFee(otherApartmentId, feeIds.get(4), "2024-05", new BigDecimal("250000.00"), "UNPAID");
+       insertApartmentFee(otherApartmentId, feeIds.get(5), "2024-06", new BigDecimal("300000.00"), "PAID");
    }
 
    private Long insertUser(
@@ -212,6 +217,46 @@ class PaymentServiceImplTest {
        apartmentFee.setDueDate(LocalDate.now());
        apartmentFee.setPaymentStatus(status);
        return apartmentFeeRepository.saveAndFlush(apartmentFee);
+   }
+
+   @Test
+   void cancelReceiptRestoresObligationsAndPreservesAudit() {
+       Long id = insertApartmentFee(apartmentId, feeIds.get(0), "2023-01", new BigDecimal("100000"), "UNPAID");
+       Long other = insertApartmentFee(apartmentId, feeIds.get(1), "2023-01", new BigDecimal("50000"), "UNPAID");
+       var payment = paymentService.confirmPayment(apartmentId, List.of(id, other), Payment.PaymentMethod.CASH, receivedByUserId);
+       entityManager.flush(); entityManager.clear();
+       corrections.cancelPayment(payment.getPaymentId(), "Thu nhầm", true, receivedByUserId);
+       entityManager.clear();
+       assertTrue(paymentRepository.findById(payment.getPaymentId()).isEmpty());
+       assertEquals("UNPAID", apartmentFeeRepository.findById(id).orElseThrow().getPaymentStatus());
+       assertEquals("UNPAID", apartmentFeeRepository.findById(other).orElseThrow().getPaymentStatus());
+       assertEquals("CANCEL_PAYMENT", corrections.history(0).get(0).get("actionType"));
+       corrections.deleteCharge(other, "Tạo nhầm", receivedByUserId);
+       entityManager.clear();
+       assertTrue(apartmentFeeRepository.findById(other).isEmpty());
+       assertEquals("DELETE_CHARGE", corrections.history(0).get(0).get("actionType"));
+       var newPayment = paymentService.confirmPayment(apartmentId, List.of(id), Payment.PaymentMethod.CASH, receivedByUserId);
+       assertNotEquals(payment.getPaymentId(), newPayment.getPaymentId());
+   }
+
+   @Test
+   void fundAllowsMultipleReceiptsAndRefundOnlyOne() {
+       Long fund = insertFee("Quỹ thử", "VOLUNTARY", "DONATION", BigDecimal.ZERO, true, "fixture");
+       entityManager.createNativeQuery("UPDATE fees SET fee_code='DONATION', open_from=CURRENT_DATE() - INTERVAL 2 DAY, open_until=CURRENT_DATE() + INTERVAL 2 DAY WHERE fee_id=:id")
+               .setParameter("id", fund).executeUpdate();
+       var first = fundCollection.collect(new com.apartment.backend.payment.reporting.FundCollectionRequest(fund, Payment.PaymentMethod.CASH,
+               List.of(new com.apartment.backend.payment.reporting.FundCollectionRequest.Item(apartmentId, new BigDecimal("100000"), BigDecimal.ZERO, null))), receivedByUserId);
+       entityManager.flush(); entityManager.clear();
+       var second = fundCollection.collect(new com.apartment.backend.payment.reporting.FundCollectionRequest(fund, Payment.PaymentMethod.CASH,
+               List.of(new com.apartment.backend.payment.reporting.FundCollectionRequest.Item(apartmentId, new BigDecimal("50000"), new BigDecimal("100000"), first.receipts().get(0).paymentId()))), receivedByUserId);
+       entityManager.flush(); entityManager.clear();
+       assertNotEquals(first.receipts().get(0).paymentId(), second.receipts().get(0).paymentId());
+       var household = fundCollection.households(fund).households().stream().filter(h -> apartmentId.equals(h.apartmentId())).findFirst().orElseThrow();
+       assertEquals(0, new BigDecimal("150000").compareTo(household.collectedAmount()));
+       corrections.cancelPayment(second.receipts().get(0).paymentId(), "Hoàn lần hai", true, receivedByUserId);
+       entityManager.clear();
+       household = fundCollection.households(fund).households().stream().filter(h -> apartmentId.equals(h.apartmentId())).findFirst().orElseThrow();
+       assertEquals(0, new BigDecimal("100000").compareTo(household.collectedAmount()));
    }
 
    @Test //TC01

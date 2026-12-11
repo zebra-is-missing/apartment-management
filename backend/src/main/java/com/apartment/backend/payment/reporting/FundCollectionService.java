@@ -111,19 +111,35 @@ public class FundCollectionService {
         for (var item : request.items().stream().sorted(Comparator.comparing(FundCollectionRequest.Item::apartmentId)).toList()) {
             if (!apartments.existsById(item.apartmentId())) throw error(HttpStatus.NOT_FOUND, "Không tìm thấy căn hộ #" + item.apartmentId());
             List<ApartmentFee> previous = existing.getOrDefault(item.apartmentId(), List.of());
+            // Under the fund lock, compare the ledger snapshot to prevent stale/retried submissions.
+            var current = jdbc.queryForMap("""
+                SELECT COALESCE(SUM(pd.amount_paid), 0) AS collected, MAX(pd.payment_id) AS last_id
+                FROM payment_details pd JOIN apartment_fees af ON af.apartment_fee_id = pd.apartment_fee_id
+                WHERE af.fee_id = :feeId AND af.apartment_id = :apartmentId AND af.payment_status = 'PAID'
+                """, Map.of("feeId", fee.getFeeId(), "apartmentId", item.apartmentId()));
+            BigDecimal collected = new BigDecimal(current.get("collected").toString());
+            Long lastId = current.get("last_id") == null ? null : ((Number) current.get("last_id")).longValue();
+            if (item.expectedCollected() == null || collected.compareTo(item.expectedCollected()) != 0
+                    || !Objects.equals(lastId, item.expectedLastPaymentId()))
+                throw conflict("Sổ quỹ đã thay đổi. Vui lòng tải lại và đối chiếu trước khi ghi nhận.");
+            List<ApartmentFee> pending = previous.stream().filter(c -> "UNPAID".equals(c.getPaymentStatus())).toList();
+            for (ApartmentFee c : previous) {
+                boolean hasDetail = details.existsByApartmentFeeId(c.getApartmentFeeId());
+                if (!("PAID".equals(c.getPaymentStatus()) && hasDetail || "UNPAID".equals(c.getPaymentStatus()) && !hasDetail))
+                    throw conflict("Dữ liệu cũ cần đối chiếu trước khi thu quỹ.");
+            }
+            if (pending.size() > 1 || !pending.isEmpty() && previous.size() > 1)
+                throw conflict("Dữ liệu cũ cần đối chiếu trước khi thu quỹ.");
             ApartmentFee charge;
-            if (previous.isEmpty()) {
+            if (pending.size() == 1) {
+                charge = pending.get(0);
+            } else {
                 charge = new ApartmentFee();
                 charge.setApartmentId(item.apartmentId()); charge.setFeeId(fee.getFeeId());
                 charge.setFeePeriod(YearMonth.from(now).toString());
+                charge.setContributionNo(Math.addExact(previous.stream().mapToInt(ApartmentFee::getContributionNo).max().orElse(0), 1));
                 charge.setDueDate(fee.getOpenUntil() == null ? now.toLocalDate() : fee.getOpenUntil());
                 charge.setCreatedAt(now);
-            } else if (previous.size() == 1 && "UNPAID".equals(previous.get(0).getPaymentStatus())
-                    && !details.existsByApartmentFeeId(previous.get(0).getApartmentFeeId())) {
-                // Reuse a legacy unpaid charge instead of creating a duplicate.
-                charge = previous.get(0);
-            } else {
-                throw conflict("Căn hộ #" + item.apartmentId() + " đã đóng hoặc có dữ liệu cũ cần đối chiếu. Hãy làm mới sổ quỹ.");
             }
             charge.setAmountDue(item.amount());
             charge.setPaymentStatus("PAID");
