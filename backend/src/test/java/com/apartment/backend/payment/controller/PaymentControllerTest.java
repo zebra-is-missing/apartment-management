@@ -45,7 +45,7 @@ class PaymentControllerTest {
 
     @Test
     void shouldCreatePaymentSuccessfully() throws Exception {
-        Map<String, Object> request = buildCreateRequestBody(1L, List.of(10L, 20L), "BANK_TRANSFER", 7L);
+        Map<String, Object> request = buildCreateRequestBody(1L, List.of(10L, 20L), "BANK_TRANSFER", 999L);
 
         Payment payment = createPayment(
                 101L,
@@ -59,7 +59,7 @@ class PaymentControllerTest {
         when(paymentService.confirmPayment(1L, List.of(10L, 20L), Payment.PaymentMethod.BANK_TRANSFER, 7L))
                 .thenReturn(payment);
 
-        mockMvc.perform(post("/api/payments")
+        mockMvc.perform(post("/api/payments").requestAttr("authPrincipal", new com.apartment.backend.account.security.AuthPrincipal(7L, "fixture", "ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -74,84 +74,62 @@ class PaymentControllerTest {
     }
 
     @Test
+    void validPaymentWithoutAuthenticatedPrincipalIsRejected() throws Exception {
+        Map<String, Object> body = buildCreateRequestBody(1L, List.of(10L), "CASH", 999L);
+        mockMvc.perform(post("/api/payments").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void shouldReturnBadRequestWhenApartmentIdIsNull() throws Exception {
         Map<String, Object> body = buildCreateRequestBody(null, List.of(10L, 20L), "BANK_TRANSFER", 7L);
 
-        mockMvc.perform(post("/api/payments")
+        mockMvc.perform(post("/api/payments").requestAttr("authPrincipal", new com.apartment.backend.account.security.AuthPrincipal(7L, "fixture", "ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.error").value("Bad Request"))
-                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.message").value("Dữ liệu không hợp lệ."))
                 .andExpect(jsonPath("$.path").value("/api/payments"))
-                .andExpect(jsonPath("$.validationErrors.apartmentId").value("apartmentId must not be null."));
+                .andExpect(jsonPath("$.validationErrors.apartmentId").value("Vui lòng chọn căn hộ."));
     }
 
     @Test
     void shouldReturnBadRequestWhenApartmentIdIsZero() throws Exception {
         Map<String, Object> body = buildCreateRequestBody(0L, List.of(10L, 20L), "BANK_TRANSFER", 7L);
 
-        mockMvc.perform(post("/api/payments")
+        mockMvc.perform(post("/api/payments").requestAttr("authPrincipal", new com.apartment.backend.account.security.AuthPrincipal(7L, "fixture", "ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.validationErrors.apartmentId").value("apartmentId must be greater than 0."));
+                .andExpect(jsonPath("$.validationErrors.apartmentId").value("Mã căn hộ phải lớn hơn 0."));
     }
 
     @Test
     void shouldReturnBadRequestWhenApartmentIdIsNegative() throws Exception {
         Map<String, Object> body = buildCreateRequestBody(-5L, List.of(10L, 20L), "BANK_TRANSFER", 7L);
 
-        mockMvc.perform(post("/api/payments")
+        mockMvc.perform(post("/api/payments").requestAttr("authPrincipal", new com.apartment.backend.account.security.AuthPrincipal(7L, "fixture", "ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.validationErrors.apartmentId").value("apartmentId must be greater than 0."));
+                .andExpect(jsonPath("$.validationErrors.apartmentId").value("Mã căn hộ phải lớn hơn 0."));
     }
 
-    @Test
-    void shouldReturnBadRequestWhenReceivedByIsNull() throws Exception {
-        Map<String, Object> body = buildCreateRequestBody(1L, List.of(10L, 20L), "BANK_TRANSFER", null);
 
-        mockMvc.perform(post("/api/payments")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(body)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.validationErrors.receivedBy").value("receivedBy must not be null."));
-    }
 
-    @Test
-    void shouldReturnBadRequestWhenReceivedByIsZero() throws Exception {
-        Map<String, Object> body = buildCreateRequestBody(1L, List.of(10L, 20L), "BANK_TRANSFER", 0L);
-
-        mockMvc.perform(post("/api/payments")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(body)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.validationErrors.receivedBy").value("receivedBy must be greater than 0."));
-    }
-
-    @Test
-    void shouldReturnBadRequestWhenReceivedByIsNegative() throws Exception {
-        Map<String, Object> body = buildCreateRequestBody(1L, List.of(10L, 20L), "BANK_TRANSFER", -2L);
-
-        mockMvc.perform(post("/api/payments")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(body)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.validationErrors.receivedBy").value("receivedBy must be greater than 0."));
-    }
 
     @Test
     void shouldReturnBadRequestWhenApartmentFeeIdsAreEmpty() throws Exception {
         Map<String, Object> body = buildCreateRequestBody(1L, List.of(), "BANK_TRANSFER", 7L);
 
-        mockMvc.perform(post("/api/payments")
+        mockMvc.perform(post("/api/payments").requestAttr("authPrincipal", new com.apartment.backend.account.security.AuthPrincipal(7L, "fixture", "ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.validationErrors.apartmentFeeIds").value("apartmentFeeIds must not be empty."));
+                .andExpect(jsonPath("$.validationErrors.apartmentFeeIds").value("Vui lòng chọn ít nhất một khoản thu."));
     }
 
     @Test
@@ -162,33 +140,33 @@ class PaymentControllerTest {
 
         Map<String, Object> body = buildCreateRequestBody(1L, apartmentFeeIds, "BANK_TRANSFER", 7L);
 
-        mockMvc.perform(post("/api/payments")
+        mockMvc.perform(post("/api/payments").requestAttr("authPrincipal", new com.apartment.backend.account.security.AuthPrincipal(7L, "fixture", "ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.validationErrors['apartmentFeeIds[0]']").value("apartmentFeeIds entries must not be null."));
+                .andExpect(jsonPath("$.validationErrors['apartmentFeeIds[0]']").value("Mã khoản thu không được để trống."));
     }
 
     @Test
     void shouldReturnBadRequestWhenApartmentFeeIdsContainNonPositiveValue() throws Exception {
         Map<String, Object> body = buildCreateRequestBody(1L, List.of(0L, 20L), "BANK_TRANSFER", 7L);
 
-        mockMvc.perform(post("/api/payments")
+        mockMvc.perform(post("/api/payments").requestAttr("authPrincipal", new com.apartment.backend.account.security.AuthPrincipal(7L, "fixture", "ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.validationErrors['apartmentFeeIds[0]']").value("apartmentFeeIds entries must be greater than 0."));
+                .andExpect(jsonPath("$.validationErrors['apartmentFeeIds[0]']").value("Mã khoản thu phải lớn hơn 0."));
     }
 
     @Test
     void shouldReturnBadRequestWhenPaymentMethodIsNull() throws Exception {
         Map<String, Object> body = buildCreateRequestBody(1L, List.of(10L, 20L), null, 7L);
 
-        mockMvc.perform(post("/api/payments")
+        mockMvc.perform(post("/api/payments").requestAttr("authPrincipal", new com.apartment.backend.account.security.AuthPrincipal(7L, "fixture", "ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.validationErrors.paymentMethod").value("paymentMethod must not be null."));
+                .andExpect(jsonPath("$.validationErrors.paymentMethod").value("Vui lòng chọn phương thức thanh toán."));
     }
 
     @Test
@@ -198,7 +176,7 @@ class PaymentControllerTest {
         when(paymentService.confirmPayment(1L, List.of(10L, 20L), Payment.PaymentMethod.BANK_TRANSFER, 7L))
                 .thenThrow(new IllegalArgumentException("Payment request is invalid."));
 
-        mockMvc.perform(post("/api/payments")
+        mockMvc.perform(post("/api/payments").requestAttr("authPrincipal", new com.apartment.backend.account.security.AuthPrincipal(7L, "fixture", "ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isBadRequest())

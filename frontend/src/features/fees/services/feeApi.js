@@ -14,3 +14,5 @@ export const updateFee = async (id, feeData) =>
 export const deleteFee = async (id) => axiosClient.delete(`${API_URL}/${id}`);
 
 export const closeFee = async (id) => axiosClient.patch(`${API_URL}/${id}/close`);
+
+export const extendFund = (id, openUntil) => axiosClient.patch(`${API_URL}/${id}/extend`, { openUntil });

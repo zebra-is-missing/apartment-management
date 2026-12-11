@@ -62,17 +62,25 @@ public class ApartmentFeeService {
         if ("VOLUNTARY".equals(r.category())) {
             throw bad("Hãy sử dụng màn Thu quỹ để ghi nhận đóng góp trực tiếp.");
         } else if ("OTHER".equals(r.category())) {
-            fee = new Fee();
-            fee.setFeeCode("OTHER");
-            fee.setFeeName("Khác");
-            fee.setFeeCategory("OTHER");
-            fee.setCalculationType("FIXED");
-            fee.setUnitPrice(BigDecimal.ZERO);
-            fee.setIsActive(true);
-            fee = fees.save(fee);
+            String name = r.feeName() == null ? "" : r.feeName().trim();
+            if (name.isEmpty() || name.length() > 100) throw bad("Tên khoản thu phải từ 1 đến 100 ký tự");
+            fee = fees.findFirstByFeeCodeAndFeeNameIgnoreCaseOrderByFeeIdAsc("OTHER", name)
+                    .map(existing -> fees.findForUpdate(existing.getFeeId()).orElseThrow())
+                    .orElseGet(() -> {
+                        Fee created = new Fee();
+                        created.setFeeCode("OTHER");
+                        created.setFeeName(name);
+                        created.setFeeCategory("MANDATORY");
+                        created.setCalculationType("FIXED");
+                        created.setUnitPrice(BigDecimal.ZERO);
+                        created.setIsActive(true);
+                        return fees.saveAndFlush(created);
+                    });
         } else
             throw bad("Khoản bắt buộc được tạo tự động từ loại phí");
         YearMonth period = YearMonth.from(today());
+        if (charges.existsByApartmentIdAndFeeIdAndFeePeriod(a.apartmentId(), fee.getFeeId(), period.toString()))
+            throw conflict("Căn hộ đã có khoản thu này trong kỳ");
         ApartmentFee c = new ApartmentFee();
         c.setApartmentId(a.apartmentId());
         c.setFeeId(fee.getFeeId());
@@ -89,10 +97,10 @@ public class ApartmentFeeService {
         ApartmentFee c = charges.findAllByIdsForUpdate(List.of(id)).stream().findFirst()
                 .orElseThrow(() -> missing("Không tìm thấy khoản thu"));
         Fee fee = fees.findById(c.getFeeId()).orElseThrow(() -> missing("Không tìm thấy loại phí"));
-        if (!provider(fee.getFeeCode()) || "PAID".equals(c.getPaymentStatus())
+        if (!(provider(fee.getFeeCode()) || "OTHER".equals(fee.getFeeCode())) || "PAID".equals(c.getPaymentStatus())
                 || "PARTIAL".equals(c.getPaymentStatus()))
             throw conflict("Không thể sửa số tiền khoản thu này");
-        c.setAmountDue(money(r.amountDue(), false));
+        c.setAmountDue(money(r.amountDue(), "OTHER".equals(fee.getFeeCode())));
         return responses(List.of(charges.save(c))).get(0);
     }
 
@@ -127,7 +135,7 @@ public class ApartmentFeeService {
                 a == null ? "#" + c.getApartmentId() : a.apartmentNumber(), f.getFeeName(), f.getFeeCode(),
                 f.getFeeCategory(), f.getCalculationType(), c.getDescription(), c.getCreatedAt(),
                 c.getAreaSnapshot(), c.getMotorbikeSnapshot(), c.getCarSnapshot(),
-                provider(f.getFeeCode()) && !Set.of("PAID", "PARTIAL").contains(c.getPaymentStatus()));
+                (provider(f.getFeeCode()) || "OTHER".equals(f.getFeeCode())) && !Set.of("PAID", "PARTIAL").contains(c.getPaymentStatus()));
     }
 
 @Transactional(readOnly = true)

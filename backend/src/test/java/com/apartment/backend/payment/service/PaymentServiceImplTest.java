@@ -20,7 +20,14 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.*;
-@SpringBootTest
+@SpringBootTest(properties = {
+    "spring.datasource.url=jdbc:mysql://127.0.0.1:3310/apartment_junit_test?connectionTimeZone=%2B07:00&forceConnectionTimeZoneToSession=true",
+    "spring.datasource.username=junit_only",
+    "spring.datasource.password=junit-local-only",
+    "spring.jpa.hibernate.ddl-auto=validate",
+    "spring.jpa.properties.hibernate.jdbc.time_zone=Asia/Ho_Chi_Minh",
+    "spring.sql.init.mode=never"
+})
 @Transactional
 
 class PaymentServiceImplTest {
@@ -50,6 +57,8 @@ class PaymentServiceImplTest {
 
    @BeforeEach
    void setUp() {
+       Object database = entityManager.createNativeQuery("SELECT DATABASE()").getSingleResult();
+       assertEquals("apartment_junit_test", database, "Không được xóa dữ liệu ngoài DB JUnit");
        entityManager.createNativeQuery("DELETE FROM payment_details").executeUpdate();
        entityManager.createNativeQuery("DELETE FROM payments").executeUpdate();
        entityManager.createNativeQuery("DELETE FROM apartment_fees").executeUpdate();
@@ -62,7 +71,7 @@ class PaymentServiceImplTest {
                "hashed-password",
                "Management User Fixture",
                "0900000001",
-               "MANAGER",
+               "COLLECTOR",
                "ACTIVE"
        );
        apartmentId = insertApartment("A-101", 1, new BigDecimal("42.50"), "STUDIO");
@@ -71,7 +80,7 @@ class PaymentServiceImplTest {
        for (int i = 1; i <= 12; i++) {
            Long feeId = insertFee(
                    "Fixture Fee " + i,
-                   "MAINTENANCE",
+                   "MANDATORY",
                    "FIXED",
                    new BigDecimal("10000.00").multiply(BigDecimal.valueOf(i)),
                    true,

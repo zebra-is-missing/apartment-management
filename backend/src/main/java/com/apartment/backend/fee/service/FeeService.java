@@ -111,6 +111,16 @@ public class FeeService {
         return response(fees.save(f), charges.findByFeeId(id));
     }
 
+    public FeeResponse extendFund(Long id, java.time.LocalDate openUntil) {
+        Fee f = lock(id);
+        if (!"DONATION".equals(f.getFeeCode()) || !Boolean.TRUE.equals(f.getIsActive()))
+            throw conflict("Chỉ gia hạn quỹ chưa bị đóng thủ công");
+        if (openUntil == null || f.getOpenUntil() == null || !openUntil.isAfter(f.getOpenUntil())
+                || openUntil.isBefore(today())) throw bad("Ngày kết thúc mới phải sau ngày kết thúc cũ và không trước hôm nay");
+        f.setOpenUntil(openUntil);
+        return response(fees.save(f), charges.findByFeeId(id));
+    }
+
     public void deactivateFee(Long id) {
         Fee f = lock(id);
         f.setIsActive(false);

@@ -1,3 +1,4 @@
+USE apartment_payment_test;
 -- MySQL dump 10.13  Distrib 8.0.46, for Win64 (x86_64)
 --
 -- Host: localhost    Database: apartment_management
@@ -27,9 +28,14 @@ CREATE TABLE `apartment_fees` (
   `apartment_id` bigint NOT NULL,
   `fee_id` bigint NOT NULL,
   `fee_period` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `amount_due` decimal(12,2) NOT NULL,
+  `amount_due` decimal(12,2) DEFAULT NULL,
   `due_date` date NOT NULL,
   `payment_status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UNPAID',
+  `description` text DEFAULT NULL,
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  `area_snapshot` decimal(8,2) DEFAULT NULL,
+  `motorbike_snapshot` int DEFAULT NULL,
+  `car_snapshot` int DEFAULT NULL,
   PRIMARY KEY (`apartment_fee_id`),
   KEY `idx_apartment_fees_apartment` (`apartment_id`),
   KEY `idx_apartment_fees_fee` (`fee_id`),
@@ -93,7 +99,11 @@ CREATE TABLE `apartments` (
   `area` decimal(8,2) NOT NULL,
   `apartment_type` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`apartment_id`)
+  `motorbike_count` int NOT NULL DEFAULT 0,
+  `car_count` int NOT NULL DEFAULT 0,
+  PRIMARY KEY (`apartment_id`),
+  CONSTRAINT `chk_apartment_vehicle_counts` CHECK (motorbike_count >= 0 AND car_count >= 0),
+  UNIQUE KEY `uk_apartment_number` (`apartment_number`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -152,7 +162,12 @@ CREATE TABLE `fees` (
   `unit_price` decimal(12,2) NOT NULL,
   `is_active` tinyint(1) DEFAULT '1',
   `description` text COLLATE utf8mb4_unicode_ci,
-  PRIMARY KEY (`fee_id`)
+  `fee_code` varchar(30) DEFAULT NULL,
+  `fee_period` varchar(20) DEFAULT NULL,
+  `open_from` date DEFAULT NULL,
+  `open_until` date DEFAULT NULL,
+  PRIMARY KEY (`fee_id`),
+  UNIQUE KEY `uq_fee_code_period` (`fee_code`, `fee_period`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

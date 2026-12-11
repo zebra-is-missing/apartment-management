@@ -76,9 +76,17 @@
       790,
       "Phí Internet",
       "MANDATORY",
-      "INVOICE",
+      "PROVIDER",
       "0",
       "INTERNET"
+    ],
+    [
+      791,
+      "Quỹ QA mở thử",
+      "VOLUNTARY",
+      "DONATION",
+      "0",
+      "CONTRIBUTION"
     ]
   ],
   "apartments": [

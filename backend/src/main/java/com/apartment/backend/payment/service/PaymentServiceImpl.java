@@ -3,6 +3,11 @@ package com.apartment.backend.payment.service;
 import com.apartment.backend.payment.dto.ApartmentFeeResponse;
 import com.apartment.backend.payment.dto.PaymentStatisticsResponse;
 import com.apartment.backend.fee.entity.ApartmentFee;
+import com.apartment.backend.fee.entity.Fee;
+import com.apartment.backend.fee.repository.FeeRepository;
+import com.apartment.backend.payment.reporting.FeeGroup;
+import com.apartment.backend.payment.reporting.FeePolicy;
+import com.apartment.backend.payment.reporting.PaymentWorkspaceService;
 import com.apartment.backend.payment.entity.Payment;
 import com.apartment.backend.payment.entity.PaymentDetail;
 import com.apartment.backend.fee.repository.ApartmentFeeRepository;
@@ -13,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.Clock;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -27,15 +33,21 @@ public class PaymentServiceImpl implements PaymentService {
 private final ApartmentFeeRepository apartmentFeeRepository;
 private final PaymentRepository paymentRepository;
 private final PaymentDetailRepository paymentDetailRepository;
+private final Clock clock;
+private final FeeRepository feeRepository;
+private final PaymentWorkspaceService workspace;
 
 public PaymentServiceImpl(
            ApartmentFeeRepository apartmentFeeRepository,
            PaymentRepository paymentRepository,
-           PaymentDetailRepository paymentDetailRepository
+           PaymentDetailRepository paymentDetailRepository, Clock clock, FeeRepository feeRepository, PaymentWorkspaceService workspace
 ) {
     this.apartmentFeeRepository = apartmentFeeRepository;
     this.paymentRepository = paymentRepository;
     this.paymentDetailRepository = paymentDetailRepository;
+    this.clock = clock;
+    this.feeRepository = feeRepository;
+    this.workspace = workspace;
 }
 
 @Override
@@ -50,11 +62,11 @@ public Payment confirmPayment(
     validatePositiveId(receivedBy, "receivedBy");
 
     if (apartmentFeeIds == null || apartmentFeeIds.isEmpty()) {
-           throw new IllegalArgumentException("apartmentFeeIds must not be null or empty.");
+           throw new IllegalArgumentException("Vui lòng chọn ít nhất một khoản thu.");
     }
 
     if (paymentMethod == null) {
-           throw new IllegalArgumentException("paymentMethod must not be null.");
+           throw new IllegalArgumentException("Vui lòng chọn phương thức thanh toán.");
     }
 
     Set<Long> uniqueFeeIds = new HashSet<>();
@@ -62,13 +74,13 @@ public Payment confirmPayment(
     for (Long apartmentFeeId : apartmentFeeIds) {
            if (apartmentFeeId == null || apartmentFeeId <= 0) {
                throw new IllegalArgumentException(
-                       "apartmentFeeIds must contain only positive values."
+                       "Mã khoản thu phải lớn hơn 0."
                );
            }
 
            if (!uniqueFeeIds.add(apartmentFeeId)) {
                throw new IllegalArgumentException(
-                       "Duplicate apartment fee IDs are not permitted."
+                       "Danh sách khoản thu bị trùng."
                );
            }
     }
@@ -78,7 +90,7 @@ public Payment confirmPayment(
 
     if (apartmentFees.size() != apartmentFeeIds.size()) {
            throw new IllegalArgumentException(
-                   "One or more apartment fee IDs are invalid."
+                   "Một hoặc nhiều khoản thu không tồn tại."
            );
     }
 
@@ -88,34 +100,38 @@ public Payment confirmPayment(
                        fee -> fee
                ));
 
+    Map<Long, Fee> types = feeRepository.findAllById(apartmentFees.stream().map(ApartmentFee::getFeeId).distinct().toList())
+            .stream().collect(Collectors.toMap(Fee::getFeeId, f -> f));
     for (Long apartmentFeeId : apartmentFeeIds) {
            ApartmentFee apartmentFee = feeById.get(apartmentFeeId);
 
            if (apartmentFee == null) {
                throw new IllegalArgumentException(
-                       "Apartment fee not found for id: " + apartmentFeeId
+                       "Không tìm thấy khoản thu #" + apartmentFeeId
                );
            }
 
            if (!apartmentFee.getApartmentId().equals(apartmentId)) {
                throw new IllegalArgumentException(
-                       "Apartment fee does not belong to the provided apartment."
+                       "Khoản thu không thuộc căn hộ đã chọn."
                );
            }
 
-           if (apartmentFeeRepository.countDonationFee(apartmentFee.getFeeId()) > 0) {
-               throw new IllegalArgumentException("Vui lòng ghi nhận quỹ này tại màn Thu quỹ.");
-           }
-           if (!"UNPAID".equals(apartmentFee.getPaymentStatus())) {
+           Fee type = types.get(apartmentFee.getFeeId());
+           if (type == null) throw new IllegalArgumentException("Không tìm thấy loại phí.");
+           if ("DONATION".equals(type.getFeeCode())) throw new IllegalArgumentException("Vui lòng ghi nhận quỹ này tại màn Thu quỹ.");
+           if (FeePolicy.resolve(FeeGroup.classify(type.getFeeCode(), type.getFeeCategory(), type.getFeeName()), type.getFeeCategory()) != FeePolicy.MANDATORY)
+               throw new IllegalArgumentException("Chỉ lập phiếu bắt buộc cho khoản phí bắt buộc.");
+           if (!Set.of("UNPAID", "OVERDUE").contains(apartmentFee.getPaymentStatus())) {
     throw new IllegalArgumentException(
-        "Apartment fee with id " + apartmentFeeId + " is not unpaid."
+        "Khoản thu #" + apartmentFeeId + " không còn đủ điều kiện thanh toán."
     );
 }
 
            if (apartmentFee.getAmountDue() == null
                    || apartmentFee.getAmountDue().compareTo(BigDecimal.ZERO) <= 0) {
                throw new IllegalArgumentException(
-                       "Apartment fee amount must be greater than zero."
+                       "Số tiền khoản thu phải lớn hơn 0."
                );
            }
     }
@@ -124,11 +140,14 @@ public Payment confirmPayment(
                .map(ApartmentFee::getAmountDue)
                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+    if (totalAmount.compareTo(new BigDecimal("9999999999.99")) > 0) {
+        throw new IllegalArgumentException("Tổng phiếu vượt giới hạn lưu trữ.");
+    }
     Payment payment = new Payment();
     payment.setApartmentId(apartmentId);
     payment.setTotalAmount(totalAmount);
     payment.setPaymentMethod(paymentMethod);
-    payment.setPaidAt(LocalDateTime.now());
+    payment.setPaidAt(LocalDateTime.now(clock));
     payment.setReceivedBy(receivedBy);
 
     Payment savedPayment = paymentRepository.save(payment);
@@ -154,7 +173,7 @@ apartmentFeeRepository.save(apartmentFee);
 public Payment getPaymentById(Long paymentId) {
     validatePositiveId(paymentId, "paymentId");
     return paymentRepository.findById(paymentId)
-               .orElseThrow(() -> new NoSuchElementException("Payment not found with id: " + paymentId));
+               .orElseThrow(() -> new NoSuchElementException("Không tìm thấy phiếu thu #" + paymentId));
 }
 
 @Override
@@ -176,7 +195,7 @@ public List<Payment> getPaymentsByReceivedBy(Long receivedBy) {
 public List<PaymentDetail> getPaymentDetailsByPaymentId(Long paymentId) {
     validatePositiveId(paymentId, "paymentId");
     paymentRepository.findById(paymentId)
-               .orElseThrow(() -> new NoSuchElementException("Payment not found with id: " + paymentId));
+               .orElseThrow(() -> new NoSuchElementException("Không tìm thấy phiếu thu #" + paymentId));
     return paymentDetailRepository.findByPaymentId(paymentId);
 }
 
@@ -197,31 +216,18 @@ public List<ApartmentFeeResponse> getApartmentFeesByApartmentId(Long apartmentId
 @Transactional(readOnly = true)
 public PaymentStatisticsResponse getPaymentStatistics() {
 
-    BigDecimal totalAmountDue =
-            apartmentFeeRepository.sumTotalAmountDue();
-
-    BigDecimal totalCollected =
-            apartmentFeeRepository.sumAmountDueByStatus("PAID");
-
-    BigDecimal totalOutstanding =
-            apartmentFeeRepository.sumAmountDueByStatus("UNPAID");
-
-    BigDecimal safeTotalAmountDue =
-            totalAmountDue == null ? BigDecimal.ZERO : totalAmountDue;
-
-    BigDecimal safeTotalCollected =
-            totalCollected == null ? BigDecimal.ZERO : totalCollected;
-
-    BigDecimal safeTotalOutstanding =
-            totalOutstanding == null ? BigDecimal.ZERO : totalOutstanding;
-
-    return new PaymentStatisticsResponse(
-            safeTotalAmountDue,
-            safeTotalCollected,
-            safeTotalOutstanding
-    );
+    BigDecimal due = BigDecimal.ZERO, collected = BigDecimal.ZERO, outstanding = BigDecimal.ZERO;
+    for (Map<String, Object> row : workspace.obligations(null, null, null, null)) {
+        if (!"MANDATORY".equals(row.get("requirement"))) continue;
+        due = due.add(decimal(row.get("amountDue")));
+        collected = collected.add(decimal(row.get("collectedAmount")));
+        outstanding = outstanding.add(decimal(row.get("outstandingAmount")));
+    }
+    return new PaymentStatisticsResponse(due, collected, outstanding);
 }
 
+
+private static BigDecimal decimal(Object value) { return value == null ? BigDecimal.ZERO : new BigDecimal(value.toString()); }
 
 private ApartmentFeeResponse toApartmentFeeResponse(ApartmentFee apartmentFee) {
     return new ApartmentFeeResponse(
@@ -237,7 +243,7 @@ private ApartmentFeeResponse toApartmentFeeResponse(ApartmentFee apartmentFee) {
 
 private void validatePositiveId(Long id, String fieldName) {
     if (id == null || id <= 0) {
-           throw new IllegalArgumentException(fieldName + " must not be null or <= 0.");
+           throw new IllegalArgumentException(fieldName + " phải là mã hợp lệ lớn hơn 0.");
     }
 }
 }

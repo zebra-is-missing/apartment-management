@@ -43,7 +43,7 @@ public class PaymentWorkspaceService {
         });
         return Map.of(
             "apartments", jdbc.queryForList("SELECT apartment_id AS id, apartment_number AS label FROM apartments ORDER BY apartment_number", Map.of()),
-            "collectors", jdbc.queryForList("SELECT user_id AS id, full_name AS label FROM users ORDER BY full_name", Map.of()),
+            "collectors", jdbc.queryForList("SELECT user_id AS id, full_name AS label FROM users WHERE status = 'ACTIVE' ORDER BY full_name", Map.of()),
             "fees", fees,
             "groups", Arrays.stream(FeeGroup.values()).map(g -> Map.of("id", g.name(), "label", g.label)).toList(),
             "periods", jdbc.queryForList("SELECT DISTINCT fee_period AS id, fee_period AS label FROM apartment_fees ORDER BY fee_period DESC", Map.of())

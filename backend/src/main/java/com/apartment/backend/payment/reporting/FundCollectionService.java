@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 
 @Service
 public class FundCollectionService {
-    private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private final Clock clock;
     private static final BigDecimal MAX = new BigDecimal("9999999999.99");
     private final FeeRepository fees;
     private final ApartmentFeeRepository charges;
@@ -33,9 +33,9 @@ public class FundCollectionService {
 
     public FundCollectionService(FeeRepository fees, ApartmentFeeRepository charges,
             ApartmentRepository apartments, PaymentRepository payments,
-            PaymentDetailRepository details, NamedParameterJdbcTemplate jdbc) {
+            PaymentDetailRepository details, NamedParameterJdbcTemplate jdbc, Clock clock) {
         this.fees = fees; this.charges = charges; this.apartments = apartments;
-        this.payments = payments; this.details = details; this.jdbc = jdbc;
+        this.payments = payments; this.details = details; this.jdbc = jdbc; this.clock = clock;
     }
 
     public record Household(Long apartmentId, String apartmentNumber, String headName,
@@ -47,7 +47,7 @@ public class FundCollectionService {
     @Transactional(readOnly = true)
     public Ledger households(Long feeId) {
         Fee fee = donation(fees.findById(feeId));
-        LocalDate today = LocalDate.now(ZONE);
+        LocalDate today = LocalDate.now(clock);
         List<Household> rows = jdbc.query("""
             SELECT a.apartment_id, a.apartment_number,
               (SELECT r.full_name FROM apartment_residents ar
@@ -91,7 +91,7 @@ public class FundCollectionService {
         if (collectorId == null || collectorId <= 0) throw error(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập.");
         // The same fee lock is also used by FeeService when closing a fund.
         Fee fee = donation(fees.findForUpdate(request.feeId()));
-        LocalDateTime now = LocalDateTime.now(ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         if (!"OPEN".equals(status(fee, now.toLocalDate()))) throw conflict("Quỹ chưa mở hoặc đã đóng.");
         if (request.items() == null || request.items().isEmpty() || request.items().size() > 100 || request.paymentMethod() == null)
             throw error(HttpStatus.BAD_REQUEST, "Mỗi lần lưu từ 1 đến 100 hộ và cần phương thức thanh toán.");
