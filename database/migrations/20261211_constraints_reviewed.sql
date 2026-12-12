@@ -1,6 +1,6 @@
 -- Execute only AFTER backup and review of 20261211_preflight.sql on a migrated copy.
 -- MySQL DDL commits implicitly; run each statement separately and verify.
-ALTER TABLE apartment_fees ADD CONSTRAINT uq_apartment_fee_period UNIQUE (apartment_id, fee_id, fee_period);
+-- The period uniqueness constraint is now managed by 20261211_fee_corrections.sql (includes contribution_no).
 ALTER TABLE payment_details ADD CONSTRAINT chk_payment_detail_positive CHECK (amount_paid > 0);
 ALTER TABLE payments ADD CONSTRAINT chk_payment_total_positive CHECK (total_amount > 0);
 ALTER TABLE apartment_fees ADD CONSTRAINT chk_payment_status CHECK (payment_status IN ('UNPAID','PARTIAL','PAID','OVERDUE'));

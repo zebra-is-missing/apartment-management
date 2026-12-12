@@ -14,7 +14,10 @@ import { readPendingPayment, storePendingPayment, matchesReceipt } from '../util
 import { feeCollectionPath } from '../paymentPaths'
 import { canCollect, MAX_RECEIPT_ITEMS, sameReceipt } from '../utils/collectionSelection'
 import ModalDialog from '../../../components/ui/ModalDialog'
+import { previousMonth } from '../../fees/feeUi'
 import '../collection.css'
+import CorrectionDialog from '../components/CorrectionDialog'
+import { isAdminRole } from '../../account/utils/roles'
 
 export default function FeeCollectionPage({ account }) {
     const [searchParams] = useSearchParams()
@@ -30,6 +33,7 @@ export default function FeeCollectionPage({ account }) {
 function collectionBlockReason(fee) {
     if (!fee) return 'Không tìm thấy khoản thu cho căn hộ này.'
     if (fee.feeCode === 'DONATION' && fee.paymentStatus !== 'PAID') return 'Quỹ này được ghi nhận tại màn Thu quỹ.'
+    if (['SERVICE','MANAGEMENT','PARKING','ELECTRICITY','WATER','INTERNET','OTHER'].includes(fee.feeCode) && /^\d{4}-(0[1-9]|1[0-2])$/.test(fee.feePeriod || '') && fee.feePeriod > previousMonth()) return 'Chưa đến kỳ mở khoản thu'
     if (fee.paymentStatus === 'PAID') return 'Khoản này đã thanh toán.'
     if (fee.paymentStatus === 'PARTIAL') return 'Khoản này đã thanh toán một phần. Hệ thống chưa hỗ trợ thu số tiền còn lại.'
     if (fee.requirement === 'UNCLASSIFIED') return 'Danh mục của khoản này chưa được hỗ trợ trong luồng thanh toán.'
@@ -46,6 +50,7 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
     const [status, setStatus] = useState('')
     const [search, setSearch] = useState('')
     const [detail, setDetail] = useState(null)
+    const [correction, setCorrection] = useState(null)
     const [nature, setNature] = useState('')
     const [sort, setSort] = useState('dueDate')
     const [page, setPage] = useState(0)
@@ -180,7 +185,7 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
                 return <tr key={fee.apartmentFeeId} className={checked ? 'row-selected' : ''}>
                     <td><input aria-label={`Chọn ${readableLabel(fee.feeName)} căn ${readableLabel(fee.apartmentNumber)}`} type="checkbox" checked={checked} disabled={!canCollect(fee) || disabled || !sameReceipt(fee, isTargeted ? firstTarget : chosen[0])} onChange={() => toggle(fee)} /></td>
                     <td><div className="identity"><span className="fee-icon tone-purple"><PaymentIcon name="building" size={18}/></span><strong>{readableLabel(fee.apartmentNumber)}</strong></div></td><td><div className="fee-label"><FeeSticker group={fee.feeGroup} name={fee.feeName}/><div><div className="fee-name">{readableLabel(fee.feeName)}</div><NatureBadge requirement={fee.requirement}/></div></div></td>
-                    <td>{fee.feePeriod}</td><td className="text-right">{optional ? 'Tùy tâm' : fee.requirement==='UNCLASSIFIED'?'—':fee.amountDue == null ? 'Chờ nhập số tiền' : formatCurrency(fee.outstandingAmount)}</td><td><span className={`badge ${paid?'badge-paid':'badge-unpaid'}`}>{paid?'Đã ghi nhận':optional?'Chưa đóng góp':'Chưa đóng'}</span><div className={fee.overdue?'overdue-text':'muted-text'}>{optional?'Theo đợt':fee.overdue?`Quá hạn ${fee.overdueDays} ngày`:formatDate(fee.dueDate)}</div></td><td>{fee.feeCode === 'DONATION' && !paid ? <Link className="btn btn-secondary btn-sm" to={`/payments/funds?feeId=${fee.feeId}`}>Thu quỹ</Link> : <button className="icon-btn" type="button" aria-haspopup="dialog" aria-label={`Xem khoản ${fee.apartmentFeeId}`} onClick={()=>setDetail(fee)}><PaymentIcon name="eye" size={18}/></button>}</td>
+                    <td>{fee.feePeriod}</td><td className="text-right">{optional ? 'Tùy tâm' : fee.requirement==='UNCLASSIFIED'?'—':fee.amountDue == null ? 'Chờ nhập số tiền' : formatCurrency(fee.outstandingAmount)}</td><td><span className={`badge ${paid?'badge-paid':'badge-unpaid'}`}>{paid?(fee.amountDue != null && Number(fee.amountDue) === 0 && !fee.paymentId ? 'Đã hoàn thành (0 đ)' : 'Đã ghi nhận'):optional?'Chưa đóng góp':'Chưa đóng'}</span><div className={fee.overdue?'overdue-text':'muted-text'}>{optional?'Theo đợt':fee.overdue?`Quá hạn ${fee.overdueDays} ngày`:formatDate(fee.dueDate)}</div></td><td>{fee.feeCode === 'DONATION' && !paid ? <Link className="btn btn-secondary btn-sm" to={`/payments/funds?feeId=${fee.feeId}`}>Thu quỹ</Link> : <button className="icon-btn" type="button" aria-haspopup="dialog" aria-label={`Xem khoản ${fee.apartmentFeeId}`} onClick={()=>setDetail(fee)}><PaymentIcon name="eye" size={18}/></button>}</td>
                 </tr>
             })}</tbody></table></div>}
         <div className="table-pagination"><span>{visible.length?`${pageIndex*10+1}–${Math.min((pageIndex+1)*10,visible.length)}`:'0'} / {records.error?'—':visible.length} khoản</span><div><button className="btn btn-secondary btn-sm" disabled={!pageIndex} onClick={()=>setPage(pageIndex-1)}>Trước</button> <button className="btn btn-secondary btn-sm" disabled={(pageIndex+1)*10>=visible.length} onClick={()=>setPage(pageIndex+1)}>Sau</button></div></div>
@@ -221,6 +226,7 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
                 </form>
             </aside>}
         </div>
+        {correction && <CorrectionDialog kind="payment" id={correction.paymentId} amount={correction.receiptTotal} onClose={()=>setCorrection(null)} onDone={()=>{setCorrection(null);setSelected([]);records.reload()}}/>}
         {detail && <ModalDialog title={readableLabel(detail.feeName)} onDismiss={() => setDetail(null)}>
             <p className="collection-detail-caption">Căn {readableLabel(detail.apartmentNumber)} · Khoản thu #{detail.apartmentFeeId}</p>
             <div className="detail-fields">
@@ -232,6 +238,8 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
                 <p><span>Hạn đóng</span><strong>{detail.requirement === 'VOLUNTARY' ? 'Theo đợt' : formatDate(detail.dueDate)}</strong></p>
                 <p><span>Trạng thái</span><strong>{detail.paymentStatus === 'PAID' ? 'Đã ghi nhận' : detail.paymentStatus === 'PARTIAL' ? 'Thanh toán một phần' : 'Chưa ghi nhận'}</strong></p>
             </div>
+            {detail.paymentStatus === 'PAID' && detail.paymentId && isAdminRole(account?.role) && <button type="button" className="btn btn-secondary" onClick={()=>{setCorrection(detail);setDetail(null)}}>Hủy phiếu thu #{detail.paymentId}</button>}
+            {detail.paymentStatus === 'PAID' && !detail.paymentId && Number(detail.amountDue) === 0 && <p>Không phát sinh tiền phải thu. Không có phiếu cần hoàn tiền.</p>}
         </ModalDialog>}
     </div>
 }

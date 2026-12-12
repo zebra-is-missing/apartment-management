@@ -13,8 +13,8 @@ import './FundCollectionPage.css'
 
 const loadFunds = (_, config) => getAllFees(config)
 const loadLedger = ({ feeId }, config) => workspaceApi.fundHouseholds(feeId, config)
-const statusLabels = { NOT_CONTRIBUTED: 'Chưa đóng góp', PENDING: 'Chưa đóng góp (khoản cũ)', CONTRIBUTED: 'Đã đóng góp', REVIEW: 'Cần đối chiếu' }
-const eligible = row => ['NOT_CONTRIBUTED', 'PENDING'].includes(row.status)
+const statusLabels = { NOT_CONTRIBUTED: 'Chưa đóng góp', PENDING: 'Chưa đóng góp (khoản cũ)', CONTRIBUTED: 'Đã đóng góp (có thể đóng thêm)', REVIEW: 'Cần đối chiếu' }
+const eligible = row => ['NOT_CONTRIBUTED', 'PENDING', 'CONTRIBUTED'].includes(row.status)
 
 export default function FundCollectionPage({ account }) {
     const [params, setParams] = useSearchParams()
@@ -67,13 +67,13 @@ function FundLedger({ feeId, account, setParentBusy }) {
     const contributed = rows.filter(row => Number(row.collectedAmount) > 0).length
     // Search and status filters never hide an entered amount from the save total.
     const visible = rows.filter(row => `${row.apartmentNumber} ${row.headName ?? ''}`.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi'))
-        && (!filter || (filter === 'PENDING' ? eligible(row) : row.status === filter)))
+        && (!filter || (filter === 'PENDING' ? ['NOT_CONTRIBUTED','PENDING'].includes(row.status) : row.status === filter)))
     const disabled = saving || ledger.loading || ledger.refreshing || !!ledger.error || !open
 
     async function save(event) {
         event.preventDefault()
         if (lock.current || disabled || invalid || !chosen.length || chosen.length > 100) return
-        const items = chosen.map(row => ({ apartmentId: row.apartmentId, amount: Number(amounts[row.apartmentId]) }))
+        const items = chosen.map(row => ({ apartmentId: row.apartmentId, amount: Number(amounts[row.apartmentId]), expectedCollected: row.collectedAmount, expectedLastPaymentId: row.paymentId ?? null }))
         if (!window.confirm(`Xác nhận đã thực nhận ${formatCurrency(total)} từ ${items.length} hộ?`)) return
         lock.current = true; setSaving(true); setParentBusy(true); setMessage({})
         try {
@@ -82,9 +82,10 @@ function FundLedger({ feeId, account, setParentBusy }) {
             setMessage({ success: `Đã lưu ${result.receipts.length} phiếu thu · ${formatCurrency(result.totalAmount)}.` })
             window.dispatchEvent(new Event('payment-recorded'))
         } catch (error) {
+            setAmounts({})
             setMessage({ error: error.status && error.status < 500 && error.status !== 408
                 ? `${error.message} Danh sách đang được làm mới.`
-                : 'Chưa xác định được kết quả. Không thu lại tiền; kiểm tra trạng thái và lịch sử sau khi sổ được tải lại. Hệ thống chặn ghi nhận trùng.' })
+                : 'Chưa xác định được kết quả. Không thu lại tiền; kiểm tra trạng thái và lịch sử sau khi sổ được tải lại. Chỉ nhập lại sau khi đã đối chiếu phiếu thu.' })
         } finally {
             // Refresh even on errors: a timed-out request may already have committed.
             ledger.reload(); lock.current = false; setSaving(false); setParentBusy(false)
@@ -108,7 +109,7 @@ function FundLedger({ feeId, account, setParentBusy }) {
                     <label className="workspace-field"><span>Phương thức (cho lần lưu này)</span><select value={method} disabled={disabled} onChange={e=>setMethod(e.target.value)}><option value="CASH">Tiền mặt</option><option value="BANK_TRANSFER">Chuyển khoản</option></select></label>
                     <div><span className="muted-text">Người thu</span><br/><strong>{account?.fullName || account?.username || 'Tài khoản hiện tại'}</strong></div>
                 </div>
-                <div className="table-responsive"><table className="data-table fund-table"><thead><tr><th>STT</th><th>Căn hộ</th><th>Chủ hộ</th><th>Đã đóng (VND)</th><th>Nhập số tiền (VND)</th><th>Trạng thái / Phiếu thu</th></tr></thead>
+                <div className="table-responsive"><table className="data-table fund-table"><thead><tr><th>STT</th><th>Căn hộ</th><th>Chủ hộ</th><th>Đã đóng (VND)</th><th>Đóng thêm lần này (VND)</th><th>Trạng thái / Phiếu thu</th></tr></thead>
                     <tbody>{visible.map((row, index) => <tr key={row.apartmentId}>
                         <td>{index + 1}</td><td><strong>{row.apartmentNumber}</strong></td><td>{row.headName || '—'}</td>
                         <td className="text-right">{formatCurrency(row.collectedAmount)}</td>

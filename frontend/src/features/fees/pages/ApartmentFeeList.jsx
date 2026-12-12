@@ -3,6 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { apartmentPath } from "../../apartments/apartmentPaths";
 import useRemote from "../../payment/hooks/useRemote";
 import { feeCollectionPath } from "../../payment/paymentPaths";
+import CorrectionDialog from "../../payment/components/CorrectionDialog";
+import { workspaceApi } from "../../payment/api/workspaceApi";
 import ApartmentFeeForm from "../components/ApartmentFeeForm";
 import { printFeeNotice } from "../components/printFeeNotice";
 import { categories, paymentStatuses, period, money, date, errorText } from "../feeUi";
@@ -26,6 +28,7 @@ export default function ApartmentFeeList({ isAdmin = false }) {
   const [status, setStatus] = useState("");
   const [feeName, setFeeName] = useState("");
   const [month, setMonth] = useState("");
+  const [correction, setCorrection] = useState(null);
   const [form, setForm] = useState(null);
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
@@ -79,6 +82,16 @@ export default function ApartmentFeeList({ isAdmin = false }) {
     }
   }
 
+  async function findReceipt(charge) {
+    setOpening(true); setError("");
+    try {
+      const rows = await workspaceApi.obligations({ apartmentId: charge.apartmentId });
+      const row = rows.find(r => r.apartmentFeeId === charge.apartmentFeeId);
+      if (!row?.paymentId) throw new Error("Khoản này không có phiếu thu để hủy.");
+      setCorrection({ kind: "payment", id: row.paymentId, amount: row.receiptTotal });
+    } catch (err) { setError(errorText(err)); } finally { setOpening(false); }
+  }
+
   async function save(data) {
     if (openForm.item) await updateApartmentFee(openForm.item.apartmentFeeId, data);
     else await createApartmentFee(data);
@@ -96,6 +109,7 @@ export default function ApartmentFeeList({ isAdmin = false }) {
           {isAdmin && <button type="button" className="btn btn-primary" aria-haspopup="dialog" disabled={opening} onClick={add}>+ Thêm khoản thu khác</button>}
         </div>
       </header>
+      {correction && <CorrectionDialog {...correction} onClose={()=>setCorrection(null)} onDone={()=>{setCorrection(null);setForm(null);reload()}}/>}
       {openForm && (
         <ApartmentFeeForm
           key={openForm.item?.apartmentFeeId ?? "new"}
@@ -168,7 +182,7 @@ export default function ApartmentFeeList({ isAdmin = false }) {
                     <td>{date(charge.dueDate)}</td>
                     <td>
                       <span className={`fee-status ${charge.paymentStatus}`}>
-                        {paymentStatuses[charge.paymentStatus] ?? charge.paymentStatus}
+                        {charge.paymentStatus === "PAID" && charge.amountDue != null && Number(charge.amountDue) === 0 ? "Đã hoàn thành (0 đ)" : paymentStatuses[charge.paymentStatus] ?? charge.paymentStatus}
                       </span>
                     </td>
                     <td>
@@ -177,6 +191,8 @@ export default function ApartmentFeeList({ isAdmin = false }) {
                           onClick={() => setForm({ item: charge, scope: apartmentFilter })}>
                           Chi tiết
                         </button>
+                        {isAdmin && charge.paymentStatus === "PAID" && (charge.amountDue == null || Number(charge.amountDue) > 0) && <button type="button" className="btn btn-secondary btn-sm" disabled={opening} onClick={()=>findReceipt(charge)}>Hủy phiếu thu</button>}
+                        {isAdmin && (["UNPAID", "OVERDUE"].includes(charge.paymentStatus) || charge.paymentStatus === "PAID" && charge.amountDue != null && Number(charge.amountDue) === 0) && <button type="button" className="btn btn-secondary btn-sm" disabled={opening} onClick={()=>setCorrection({kind:"charge",id:charge.apartmentFeeId})}>Xóa khoản thu</button>}
                         {charge.paymentStatus !== "PAID" && (
                           <Link className="btn btn-primary btn-sm fee-pay-link" to={charge.feeCode === "DONATION" ? `/payments/funds?feeId=${charge.feeId}` : feeCollectionPath(charge)}>Thanh toán</Link>
                         )}

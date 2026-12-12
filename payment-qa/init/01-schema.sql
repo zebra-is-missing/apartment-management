@@ -28,6 +28,7 @@ CREATE TABLE `apartment_fees` (
   `apartment_id` bigint NOT NULL,
   `fee_id` bigint NOT NULL,
   `fee_period` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `contribution_no` int NOT NULL DEFAULT 0,
   `amount_due` decimal(12,2) DEFAULT NULL,
   `due_date` date NOT NULL,
   `payment_status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UNPAID',
@@ -39,6 +40,7 @@ CREATE TABLE `apartment_fees` (
   PRIMARY KEY (`apartment_fee_id`),
   KEY `idx_apartment_fees_apartment` (`apartment_id`),
   KEY `idx_apartment_fees_fee` (`fee_id`),
+  UNIQUE KEY `uq_apartment_fee_period_contribution` (`apartment_id`, `fee_id`, `fee_period`, `contribution_no`),
   CONSTRAINT `fk_apartment_fees_apartment` FOREIGN KEY (`apartment_id`) REFERENCES `apartments` (`apartment_id`),
   CONSTRAINT `fk_apartment_fees_fee` FOREIGN KEY (`fee_id`) REFERENCES `fees` (`fee_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -311,3 +313,18 @@ UNLOCK TABLES;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
 -- Dump completed on 2026-11-10 19:42:45
+
+DROP TABLE IF EXISTS fee_correction_audit;
+CREATE TABLE IF NOT EXISTS fee_correction_audit (
+    audit_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    action_type VARCHAR(30) NOT NULL,
+    original_id BIGINT NOT NULL,
+    apartment_id BIGINT NOT NULL,
+    reason VARCHAR(1000) NOT NULL,
+    actor_id BIGINT NOT NULL,
+    actor_name VARCHAR(50) NOT NULL,
+    corrected_at DATETIME NOT NULL,
+    refund_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+    snapshot JSON NOT NULL,
+    UNIQUE KEY uq_fee_correction_original (action_type, original_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

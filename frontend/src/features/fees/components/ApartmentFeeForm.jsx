@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { categories, paymentStatuses, period, money, date, errorText } from '../feeUi';
+import { categories, paymentStatuses, period, money, date, errorText, previousMonth } from '../feeUi';
 import ModalDialog from '../../../components/ui/ModalDialog';
 import SearchableFeeSelect from './SearchableFeeSelect';
 export default function ApartmentFeeForm({
@@ -10,6 +10,7 @@ export default function ApartmentFeeForm({
   ));
   const [amount,setAmount]=useState(initialData?.amountDue==null?'':String(initialData.amountDue));
   const [feeName,setFeeName]=useState('');
+  const [month,setMonth]=useState(previousMonth);
   const [description,setDescription]=useState(''); const [error,setError]=useState(''); const [saving,setSaving]=useState(false);
   const item=initialData; const editing=!!item; const editable=canEdit&&(!editing||item.editableAmount);
   const apartmentOptions = apartments.map(a => ({
@@ -17,8 +18,9 @@ export default function ApartmentFeeForm({
   }));
   async function submit(e){e.preventDefault();if(!editable)return;setError('');
     if(!editing&&!apartmentOptions.some(option=>option.value===apartmentId)){setError('Vui lòng chọn căn hộ trong danh sách');return;}
-    if(amount===''||!Number.isFinite(Number(amount))||Number(amount)<0||((!editing||item?.feeCode==='OTHER')&&Number(amount)===0)){setError('Số tiền không hợp lệ');return;}
-    setSaving(true);try{await onSubmit(editing?{amountDue:Number(amount)}:{apartmentId:Number(apartmentId),category:'OTHER',feeId:null,feeName:feeName.trim(),amountDue:Number(amount),description});}
+    if(!editing && month > previousMonth()){setError('Chưa đến kỳ mở khoản thu');return;}
+    if(amount==='' ||!Number.isFinite(Number(amount))||Number(amount)<0||((!editing||item?.feeCode==='OTHER')&&Number(amount)===0)){setError('Số tiền không hợp lệ');return;}
+    setSaving(true);try{await onSubmit(editing?{amountDue:Number(amount)}:{apartmentId:Number(apartmentId),category:'OTHER',feeId:null,feeName:feeName.trim(),feePeriod:month,amountDue:Number(amount),description});}
     catch(e){setError(errorText(e));}finally{setSaving(false);}
   }
   return <ModalDialog title={editing ? `Chi tiết khoản thu #${item.apartmentFeeId}` : 'Thêm khoản thu'} busy={saving} onDismiss={onCancel}>
@@ -32,7 +34,7 @@ export default function ApartmentFeeForm({
         <div><dt>Hạn thanh toán</dt><dd>{date(item.dueDate)}</dd></div>
         <div>
           <dt>Tình trạng</dt>
-          <dd><span className={`fee-status ${item.paymentStatus}`}>{paymentStatuses[item.paymentStatus] ?? item.paymentStatus}</span></dd>
+          <dd><span className={`fee-status ${item.paymentStatus}`}>{item.paymentStatus === "PAID" && item.amountDue != null && Number(item.amountDue) === 0 ? "Đã hoàn thành (0 đ)" : paymentStatuses[item.paymentStatus] ?? item.paymentStatus}</span></dd>
         </div>
         <div><dt>Ngày tạo</dt><dd>{date(item.createdAt)}</dd></div>
       </dl>
@@ -42,6 +44,7 @@ export default function ApartmentFeeForm({
         placeholder="Tìm theo số căn hộ hoặc ID" emptyMessage="Chưa có căn hộ đăng ký." disabled={saving}
       />
       <label>Danh mục<input readOnly value="Bắt buộc – khoản khác" /></label>
+      <label>Kỳ thu<input type="month" required value={month} onChange={e=>setMonth(e.target.value)}/>{month > previousMonth() && <span className="fee-error">Chưa đến kỳ mở khoản thu</span>}</label>
       <label>Tên khoản thu<input required maxLength={100} value={feeName} onChange={e=>setFeeName(e.target.value)} /></label>
     </>}
     {editing&&item.calculationType==='AREA'&&<p>Căn hộ diện tích {item.area??'—'} m²</p>}

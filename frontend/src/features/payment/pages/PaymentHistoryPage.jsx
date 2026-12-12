@@ -9,8 +9,10 @@ import { Feedback, SelectField } from '../components/WorkspaceControls'
 import { formatCurrency, formatDateTime, getPaymentMethodLabel } from '../utils/formatters'
 import ModalDialog from '../../../components/ui/ModalDialog'
 import '../receipt.css'
+import CorrectionDialog from '../components/CorrectionDialog'
+import CorrectionHistory from '../components/CorrectionHistory'
 
-export default function PaymentHistoryPage() {
+export default function PaymentHistoryPage({ isAdmin = false }) {
     const catalog = useRemote(workspaceApi.options)
     const [filters, setFilters] = useState({ apartmentId: '', receivedBy: '', group: '', feeId: '', period: '' })
     const [page, setPage] = useState(0)
@@ -18,6 +20,8 @@ export default function PaymentHistoryPage() {
     const history = useRemote(workspaceApi.history, query)
     const [exporting, setExporting] = useState(false)
     const [exportError, setExportError] = useState('')
+    const [correction, setCorrection] = useState(null)
+    const [auditRevision, setAuditRevision] = useState(0)
     const [detail, setDetail] = useState(null)
     const [detailError, setDetailError] = useState('')
     const [detailLoading, setDetailLoading] = useState(false)
@@ -56,10 +60,13 @@ export default function PaymentHistoryPage() {
             </tbody></table></div>}
             <div className="table-pagination"><span>Trang {page + 1} · {history.loading?'Đang tải…':history.error?'—':history.data?.total ?? 0} phiếu</span><div><button className="btn btn-secondary btn-sm" disabled={!page || history.loading} onClick={() => { close(); setPage(p => p - 1) }}>Trước</button> <button className="btn btn-secondary btn-sm" disabled={history.loading || (page + 1) * 20 >= (history.data?.total ?? 0)} onClick={() => { close(); setPage(p => p + 1) }}>Sau</button></div></div>
         </section>
+        {isAdmin && <CorrectionHistory key={auditRevision}/>}
+        {correction && <CorrectionDialog kind="payment" id={correction.paymentId} amount={correction.receiptTotal} onClose={()=>setCorrection(null)} onDone={()=>{setCorrection(null);history.reload();setAuditRevision(n=>n+1)}}/>}
         {(detail || detailLoading || detailError) && (
             <ModalDialog className="receipt-dialog" title={detail ? `Biên lai thu #${detail.paymentId}` : 'Chi tiết biên lai'}
                 onDismiss={close} footer={<>
                     <button type="button" className="btn btn-secondary" onClick={close}>Đóng</button>
+                    {detail && isAdmin && <button type="button" className="btn btn-secondary" onClick={()=>{setCorrection(detail);close()}}>Hủy phiếu thu</button>}
                     {detail && <button type="button" className="btn btn-primary" onClick={() => window.print()}>In / Lưu PDF</button>}
                 </>}>
                 {detailLoading ? <p role="status">Đang tải phiếu thu…</p> : detailError ? <Feedback error={detailError} /> : <ReceiptPrint receipt={detail} preview />}

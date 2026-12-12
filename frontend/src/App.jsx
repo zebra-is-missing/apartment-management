@@ -187,7 +187,7 @@ export default function App() {
           />
           <Route path="payments/funds" element={<FundCollectionPage account={currentAccount} />} />
           <Route path="payments/debts" element={<PaymentDebtPage />} />
-          <Route path="payments/history" element={<PaymentHistoryPage />} />
+          <Route path="payments/history" element={<PaymentHistoryPage isAdmin={isAdmin} />} />
           <Route
             path="payments/statistics"
             element={<PaymentStatisticsPage />}
