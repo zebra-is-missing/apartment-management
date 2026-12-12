@@ -2,6 +2,9 @@
 package com.apartment.backend.account.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.SourceType;
+
 import java.time.LocalDateTime;
 
 @Entity
@@ -34,8 +37,8 @@ public class Account {
     @Column(name = "status", nullable = false, length = 20)
     private String status;
 
-    @Column(name = "created_at", nullable = false,
-            insertable = false, updatable = false)
+    @CreationTimestamp(source = SourceType.DB)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     public Account() {}
