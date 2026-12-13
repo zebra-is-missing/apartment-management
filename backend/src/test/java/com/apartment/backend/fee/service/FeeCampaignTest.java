@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
-import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -25,7 +25,9 @@ class FeeCampaignTest {
         chargeService=new ApartmentFeeService(charges,fees,apartments);
         when(fees.saveAndFlush(any(Fee.class))).thenAnswer(i->{Fee f=i.getArgument(0);f.setFeeId(10L);return f;});
         when(fees.save(any(Fee.class))).thenAnswer(i->{Fee f=i.getArgument(0);f.setFeeId(10L);return f;});
-        when(apartments.findOccupiedOn(any(LocalDate.class))).thenReturn(List.of(new FeeApartment(1L,"A101",new BigDecimal("80.00"),2,1),new FeeApartment(2L,"B201",new BigDecimal("65.50"),0,0)));
+        var occupied = List.of(new FeeApartment(1L,"A101",new BigDecimal("80.00"),2,1),new FeeApartment(2L,"B201",new BigDecimal("65.50"),0,0));
+        when(apartments.findOccupiedInPeriod(any(YearMonth.class))).thenReturn(occupied);
+        when(apartments.findAll()).thenReturn(List.of(occupied.get(0), occupied.get(1), new FeeApartment(3L,"C301",BigDecimal.TEN,1,1)));
     }
     FeeRequest monthly(String code,String price){return new FeeRequest(code,null,price==null?null:new BigDecimal(price),java.time.YearMonth.from(FeeRules.today()).minusMonths(1).toString(),null,null,"Test");}
     @SuppressWarnings({"rawtypes","unchecked"}) List<ApartmentFee> generated(){
@@ -49,14 +51,34 @@ class FeeCampaignTest {
         FeeRules.setUtilityAmount(charge, BigDecimal.TEN);
         assertEquals("UNPAID",charge.getPaymentStatus());
     }
-    @Test void serviceFeeCreatesForOccupiedApartments(){
+    @Test void serviceFeeCreatesOnlyForOccupiedApartments(){
         assertEquals("OPEN",service.createFee(monthly("SERVICE","10000")).status());
         var rows=generated();assertEquals(2,rows.size());
         assertEquals(0,new BigDecimal("800000").compareTo(rows.get(0).getAmountDue()));
         assertEquals(0,new BigDecimal("655000").compareTo(rows.get(1).getAmountDue()));
         assertEquals("UNPAID",rows.get(0).getPaymentStatus());assertEquals(java.time.YearMonth.from(FeeRules.today()).atEndOfMonth(),rows.get(0).getDueDate());
-        verify(apartments).findOccupiedOn(any(LocalDate.class));
+        verify(apartments).findOccupiedInPeriod(YearMonth.parse(monthly("SERVICE", "10000").feePeriod()));
         verify(apartments, never()).findAll();
+    }
+    @Test void noOccupiedApartmentsRejectsEmptyCampaign() {
+        when(apartments.findOccupiedInPeriod(any(YearMonth.class))).thenReturn(List.of());
+        assertThrows(ResponseStatusException.class, () -> service.createFee(monthly("SERVICE", "10000")));
+        verify(fees, never()).saveAndFlush(any());
+        verify(charges, never()).saveAll(any());
+    }
+    @Test void otherFeeRejectsVacantApartment() {
+        String period = monthly("SERVICE", "10000").feePeriod();
+        var error = assertThrows(ResponseStatusException.class, () -> chargeService.createApartmentFee(
+                new ApartmentFeeRequest(3L, null, "OTHER", BigDecimal.TEN, "", "Thẻ", period)));
+        assertTrue(error.getReason().contains("không có cư dân"));
+        verify(charges, never()).save(any());
+    }
+    @Test void otherFeeSavesSelectedPeriod() {
+        String period = monthly("SERVICE", "10000").feePeriod();
+        when(charges.save(any(ApartmentFee.class))).thenAnswer(i -> i.getArgument(0));
+        var result = chargeService.createApartmentFee(new ApartmentFeeRequest(1L, null, "OTHER", BigDecimal.TEN, "", "Thẻ", period));
+        assertEquals(period, result.feePeriod());
+        assertEquals(java.time.YearMonth.parse(period).plusMonths(1).atEndOfMonth(), result.dueDate());
     }
     @Test void invalidPriceAndDuplicateAreRejected(){
         assertThrows(ResponseStatusException.class,()->service.createFee(monthly("SERVICE","2499")));

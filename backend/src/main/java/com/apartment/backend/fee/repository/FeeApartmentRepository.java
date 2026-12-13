@@ -3,7 +3,7 @@ import com.apartment.backend.fee.dto.FeeApartment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
-import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 @Repository
 public class FeeApartmentRepository {
@@ -20,15 +20,16 @@ public class FeeApartmentRepository {
         return jdbc.query(SELECT_APARTMENTS + APARTMENT_ORDER, APARTMENT_ROW);
     }
 
-    public List<FeeApartment> findOccupiedOn(LocalDate day) {
+    public List<FeeApartment> findOccupiedInPeriod(YearMonth period) {
         return jdbc.query(SELECT_APARTMENTS + """
                  WHERE EXISTS (
                      SELECT 1 FROM apartment_residents ar
                      WHERE ar.apartment_id = a.apartment_id
-                       AND ar.move_in_date <= ?
+                       AND ar.move_in_date < ?
                        AND (ar.move_out_date IS NULL OR ar.move_out_date > ?)
+                       AND (ar.move_out_date IS NULL OR ar.move_out_date > ar.move_in_date)
                  )
-                """ + APARTMENT_ORDER, APARTMENT_ROW, day, day);
+                """ + APARTMENT_ORDER, APARTMENT_ROW, period.plusMonths(1).atDay(1), period.atDay(1));
     }
 
     public List<FeeApartment> findAllForParkingGeneration() {

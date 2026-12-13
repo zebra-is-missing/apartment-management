@@ -7,7 +7,7 @@ import useRemote from "../../payment/hooks/useRemote";
 import { feeCollectionPath } from "../../payment/paymentPaths";
 import ApartmentFeeForm from "../components/ApartmentFeeForm";
 import FeeNoticeDialog from "../components/FeeNoticeDialog";
-import { categories, paymentStatuses, period, money, date, errorText } from "../feeUi";
+import { categories, paymentStatuses, period, money, date } from "../feeUi";
 import {
   createApartmentFee,
   getAllApartmentFees,
@@ -29,8 +29,6 @@ export default function ApartmentFeeList({ isAdmin = false }) {
   const [feeName, setFeeName] = useState("");
   const [month, setMonth] = useState("");
   const [form, setForm] = useState(null);
-  const [opening, setOpening] = useState(false);
-  const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(null);
   const [lastDeleted, setLastDeleted] = useState(null);
   const [noticeOpen, setNoticeOpen] = useState(false);
@@ -52,7 +50,6 @@ export default function ApartmentFeeList({ isAdmin = false }) {
 
   function switchApartment(value) {
     setForm(null);
-    setError("");
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
       next.set("tab", "apartmentFees");
@@ -62,17 +59,8 @@ export default function ApartmentFeeList({ isAdmin = false }) {
     });
   }
 
-  async function add() {
-    setOpening(true);
-    setError("");
-    try {
-      const eligibleApartments = await getFeeApartments();
-      setForm({ scope: apartmentFilter, apartments: eligibleApartments });
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setOpening(false);
-    }
+  function add() {
+    setForm({ scope: apartmentFilter });
   }
 
   async function save(data) {
@@ -89,7 +77,7 @@ export default function ApartmentFeeList({ isAdmin = false }) {
         <div className="fee-actions">
           <button type="button" className="btn btn-secondary" aria-haspopup="dialog" onClick={() => setNoticeOpen(true)}>In thông báo thu phí</button>
           <Link className="btn btn-secondary" to="/payments/funds">Thu quỹ</Link>
-          {isAdmin && <button type="button" className="btn btn-primary" aria-haspopup="dialog" disabled={opening} onClick={add}>+ Thêm khoản thu khác</button>}
+          {isAdmin && <button type="button" className="btn btn-primary" aria-haspopup="dialog" onClick={add}>+ Thêm khoản thu khác</button>}
         </div>
       </header>
       {noticeOpen && <FeeNoticeDialog apartments={apartments} initialApartment={apartmentFilter}
@@ -103,7 +91,6 @@ export default function ApartmentFeeList({ isAdmin = false }) {
           initialData={openForm.item}
           defaultApartmentId={apartmentFilter}
           canEdit={isAdmin}
-          apartments={openForm.apartments}
           onSubmit={save}
           onCancel={() => setForm(null)}
         />
@@ -154,7 +141,6 @@ export default function ApartmentFeeList({ isAdmin = false }) {
           Không thể tải danh sách căn hộ. <button type="button" className="btn btn-secondary btn-sm" onClick={reloadApartments}>Thử lại</button>
         </p>
       )}
-      {error && <p className="state-box fee-error" role="alert">{error}</p>}
       {chargeError && (
         <p className="state-box fee-error" role="alert">{chargeError} <button type="button" className="btn btn-secondary btn-sm" onClick={reload}>Thử lại</button></p>
       )}
@@ -187,7 +173,7 @@ export default function ApartmentFeeList({ isAdmin = false }) {
                     </td>
                     <td>
                       <div className="fee-actions fee-row-actions">
-                        <button type="button" className="btn btn-secondary btn-sm" aria-haspopup="dialog" disabled={opening}
+                        <button type="button" className="btn btn-secondary btn-sm" aria-haspopup="dialog"
                           onClick={() => setForm({ item: charge, scope: apartmentFilter })}>
                           Chi tiết
                         </button>

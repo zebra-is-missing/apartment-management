@@ -62,8 +62,7 @@ public class FeeService {
         }
         boolean parking = ParkingChargeService.CODE.equals(code);
         var period = parking ? month(r.feePeriod()) : billableMonth(r.feePeriod());
-        var generationDay = today();
-        var currentMonth = java.time.YearMonth.from(generationDay);
+        var currentMonth = java.time.YearMonth.from(today());
         if (parking && period.isAfter(currentMonth)) throw bad("Chưa đến kỳ mở khoản thu");
         // Current parking generation and vehicle registration share apartment row locks.
         var parkingApartments = parking ? apartments.findAllForParkingGeneration() : List.<FeeApartment>of();
@@ -86,17 +85,21 @@ public class FeeService {
             fee.setCalculationType("AREA");
         } else
             fee.setCalculationType(provider(code) ? "PROVIDER" : "VEHICLE");
+        List<FeeApartment> eligible = apartments.findOccupiedInPeriod(period);
+        if (parking) {
+            var occupiedIds = eligible.stream().map(FeeApartment::apartmentId).collect(Collectors.toSet());
+            eligible = parkingApartments.stream()
+                    .filter(a -> occupiedIds.contains(a.apartmentId()))
+                    .filter(a -> a.motorbikeCount() > 0 || a.carCount() > 0)
+                    .toList();
+        }
+        if (eligible.isEmpty()) throw bad("Không có căn hộ đủ điều kiện tính phí trong kỳ thu này");
         Fee saved = fees.saveAndFlush(fee);
         // Older incremental campaigns may already occupy slot 1.
         Map<Long, Integer> lastSequence = existing.isEmpty() ? Map.of() : charges.findByFeeId(saved.getFeeId())
                 .stream().collect(Collectors.toMap(ApartmentFee::getApartmentId, ApartmentFee::getContributionNo, Math::max));
-        var occupiedApartments = apartments.findOccupiedOn(generationDay);
-        if (parking) {
-            var occupiedIds = occupiedApartments.stream().map(FeeApartment::apartmentId).collect(Collectors.toSet());
-            parkingApartments = parkingApartments.stream().filter(a -> occupiedIds.contains(a.apartmentId())).toList();
-        }
         List<ApartmentFee> generated = new ArrayList<>();
-        for (FeeApartment a : parking ? parkingApartments : occupiedApartments) {
+        for (FeeApartment a : eligible) {
             if (parking) {
                 if (a.motorbikeCount() > 0)
                     generated.add(parkingRow(saved, a, 0, a.motorbikeCount(), 0));

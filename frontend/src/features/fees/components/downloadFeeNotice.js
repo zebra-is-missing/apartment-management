@@ -108,11 +108,22 @@ export async function downloadFeeNotice(notices, period) {
     page.drawText("Đại diện Ban quản trị (ký, ghi rõ họ tên)", { x: margin, y: y - 27, size: 10, font: regular, color: ink });
   }
 
+  const pageCount = pdf.getPageCount();
+  if (!notices.length || pageCount < notices.length) {
+    throw new Error("PDF chưa chứa đủ trang thông báo cho các căn hộ đã chọn.");
+  }
   const bytes = await pdf.save();
   const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
   const link = document.createElement("a");
   link.href = url;
   link.download = `thong-bao-thu-phi-${period}.pdf`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  document.body.appendChild(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    // Give the browser time to finish opening/downloading a multi-page PDF.
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  return pageCount;
 }
