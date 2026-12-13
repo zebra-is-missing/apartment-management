@@ -26,4 +26,13 @@ export function feeUnitPrices(fee) {
 export const period = s => /^\d{4}-\d{2}$/.test(s || '') ? s.slice(5) + '-' + s.slice(0,4) : s || '—';
 export const date = s => s ? s.slice(0,10).split('-').reverse().join('/') : '—';
 export const errorText = e => e.response?.data?.message || e.response?.data?.detail || e.message || 'Không thể xử lý yêu cầu.';
-export const todayMonth = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit'}).formatToParts().filter(x=>x.type==='year'||x.type==='month').reduce((a,x)=>({...a,[x.type]:x.value}),{});
+const vietnamMonth = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit',
+});
+
+export function previousFeeMonth(now = new Date()) {
+    const parts = vietnamMonth.formatToParts(now);
+    const year = Number(parts.find(part => part.type === 'year').value);
+    const month = Number(parts.find(part => part.type === 'month').value);
+    return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
+}
