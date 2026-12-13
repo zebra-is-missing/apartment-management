@@ -74,11 +74,13 @@ public class FeeService {
             fee.setCalculationType("AREA");
         } else
             fee.setCalculationType(provider(code) ? "PROVIDER" : "VEHICLE");
+        List<FeeApartment> eligible = apartments.findOccupiedInPeriod(period).stream()
+                .filter(a -> !"PARKING".equals(code) || a.motorbikeCount() > 0 || a.carCount() > 0)
+                .toList();
+        if (eligible.isEmpty()) throw bad("Không có căn hộ đủ điều kiện tính phí trong kỳ thu này");
         Fee saved = fees.saveAndFlush(fee);
         List<ApartmentFee> generated = new ArrayList<>();
-        for (FeeApartment a : apartments.findAll()) {
-            if ("PARKING".equals(code) && a.motorbikeCount() == 0 && a.carCount() == 0)
-                continue;
+        for (FeeApartment a : eligible) {
             ApartmentFee c = new ApartmentFee();
             c.setApartmentId(a.apartmentId());
             c.setFeeId(saved.getFeeId());

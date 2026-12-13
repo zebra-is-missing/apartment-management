@@ -86,8 +86,9 @@ public class ApartmentFeeController {
         }
 
         @GetMapping("/apartments")
-        public java.util.List<com.apartment.backend.fee.dto.FeeApartment> getApartments() {
-                return apartmentFeeService.getApartments();
+        public java.util.List<com.apartment.backend.fee.dto.FeeApartment> getApartments(
+                        @RequestParam(required = false) String feePeriod) {
+                return apartmentFeeService.getApartments(feePeriod);
         }
 
         @GetMapping("/fee/{feeId}")
