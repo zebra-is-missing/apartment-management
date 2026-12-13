@@ -2,6 +2,7 @@ package com.apartment.backend.payment.service;
 
 import com.apartment.backend.payment.dto.ApartmentFeeResponse;
 import com.apartment.backend.payment.dto.PaymentStatisticsResponse;
+import com.apartment.backend.apartment.repository.ApartmentRepository;
 import com.apartment.backend.fee.entity.ApartmentFee;
 import com.apartment.backend.fee.entity.Fee;
 import com.apartment.backend.fee.repository.FeeRepository;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.Clock;
+import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -30,6 +32,7 @@ import java.util.stream.Collectors;
 @Service
 public class PaymentServiceImpl implements PaymentService {
 
+private final ApartmentRepository apartments;
 private final ApartmentFeeRepository apartmentFeeRepository;
 private final PaymentRepository paymentRepository;
 private final PaymentDetailRepository paymentDetailRepository;
@@ -40,7 +43,7 @@ private final PaymentWorkspaceService workspace;
 public PaymentServiceImpl(
            ApartmentFeeRepository apartmentFeeRepository,
            PaymentRepository paymentRepository,
-           PaymentDetailRepository paymentDetailRepository, Clock clock, FeeRepository feeRepository, PaymentWorkspaceService workspace
+           PaymentDetailRepository paymentDetailRepository, Clock clock, FeeRepository feeRepository, PaymentWorkspaceService workspace, ApartmentRepository apartments
 ) {
     this.apartmentFeeRepository = apartmentFeeRepository;
     this.paymentRepository = paymentRepository;
@@ -48,6 +51,7 @@ public PaymentServiceImpl(
     this.clock = clock;
     this.feeRepository = feeRepository;
     this.workspace = workspace;
+    this.apartments = apartments;
 }
 
 @Override
@@ -58,6 +62,13 @@ public Payment confirmPayment(
            Payment.PaymentMethod paymentMethod,
            Long receivedBy
 ) {
+    return confirmPayment(apartmentId, apartmentFeeIds, paymentMethod, receivedBy, null);
+}
+
+@Override
+@Transactional
+public Payment confirmPayment(Long apartmentId, List<Long> apartmentFeeIds, Payment.PaymentMethod paymentMethod,
+                              Long receivedBy, BigDecimal expectedTotal) {
     validatePositiveId(apartmentId, "apartmentId");
     validatePositiveId(receivedBy, "receivedBy");
 
@@ -85,6 +96,8 @@ public Payment confirmPayment(
            }
     }
 
+    // Use the same lock order as vehicle registration. Payment inserts also reference the apartment.
+    apartments.findForUpdate(apartmentId);
     List<ApartmentFee> apartmentFees =
                apartmentFeeRepository.findAllByIdsForUpdate(apartmentFeeIds);
 
@@ -102,6 +115,7 @@ public Payment confirmPayment(
 
     Map<Long, Fee> types = feeRepository.findAllById(apartmentFees.stream().map(ApartmentFee::getFeeId).distinct().toList())
             .stream().collect(Collectors.toMap(Fee::getFeeId, f -> f));
+    YearMonth currentPeriod = YearMonth.now(clock);
     for (Long apartmentFeeId : apartmentFeeIds) {
            ApartmentFee apartmentFee = feeById.get(apartmentFeeId);
 
@@ -120,10 +134,17 @@ public Payment confirmPayment(
            Fee type = types.get(apartmentFee.getFeeId());
            if (type == null) throw new IllegalArgumentException("Không tìm thấy loại phí.");
            if (type.getFeeCode() != null && Set.of("SERVICE", "MANAGEMENT", "PARKING", "ELECTRICITY", "WATER", "INTERNET", "OTHER").contains(type.getFeeCode())
-                   && apartmentFee.getFeePeriod() != null && apartmentFee.getFeePeriod().matches("[0-9]{4}-(0[1-9]|1[0-2])")
-                   && !java.time.YearMonth.parse(apartmentFee.getFeePeriod()).isBefore(java.time.YearMonth.now(clock)))
-               throw new IllegalArgumentException("Chưa đến kỳ mở khoản thu");
+                   && apartmentFee.getFeePeriod() != null && apartmentFee.getFeePeriod().matches("[0-9]{4}-(0[1-9]|1[0-2])")) {
+               YearMonth period = YearMonth.parse(apartmentFee.getFeePeriod());
+               if (!canCollectPeriod(type.getFeeCode(), period, currentPeriod)) {
+                   throw new IllegalArgumentException("Chưa đến kỳ mở khoản thu");
+               }
+               if ("PARKING".equals(type.getFeeCode()) && period.equals(currentPeriod) && expectedTotal == null) {
+                   throw new IllegalArgumentException("Vui lòng xác nhận số tiền khi thu phí gửi xe kỳ hiện tại.");
+               }
+           }
            if ("DONATION".equals(type.getFeeCode())) throw new IllegalArgumentException("Vui lòng ghi nhận quỹ này tại màn Thu quỹ.");
+           FeePolicy.requireFixedPayment(type.getFeeCategory(), type.getFeeName());
            if (FeePolicy.resolve(FeeGroup.classify(type.getFeeCode(), type.getFeeCategory(), type.getFeeName()), type.getFeeCategory()) != FeePolicy.MANDATORY)
                throw new IllegalArgumentException("Chỉ lập phiếu bắt buộc cho khoản phí bắt buộc.");
            if (!Set.of("UNPAID", "OVERDUE").contains(apartmentFee.getPaymentStatus())) {
@@ -146,6 +167,9 @@ public Payment confirmPayment(
 
     if (totalAmount.compareTo(new BigDecimal("9999999999.99")) > 0) {
         throw new IllegalArgumentException("Tổng phiếu vượt giới hạn lưu trữ.");
+    }
+    if (expectedTotal != null && expectedTotal.compareTo(totalAmount) != 0) {
+        throw new IllegalArgumentException("Số tiền khoản thu đã thay đổi. Vui lòng tải lại và xác nhận lại phiếu.");
     }
     Payment payment = new Payment();
     payment.setApartmentId(apartmentId);
@@ -172,11 +196,15 @@ apartmentFeeRepository.save(apartmentFee);
     return savedPayment;
 }
 
+private static boolean canCollectPeriod(String feeCode, YearMonth period, YearMonth currentPeriod) {
+    return "PARKING".equals(feeCode) ? !period.isAfter(currentPeriod) : period.isBefore(currentPeriod);
+}
+
 @Override
 @Transactional(readOnly = true)
 public Payment getPaymentById(Long paymentId) {
     validatePositiveId(paymentId, "paymentId");
-    return paymentRepository.findById(paymentId)
+    return paymentRepository.findActiveById(paymentId)
                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy phiếu thu #" + paymentId));
 }
 
@@ -198,7 +226,7 @@ public List<Payment> getPaymentsByReceivedBy(Long receivedBy) {
 @Transactional(readOnly = true)
 public List<PaymentDetail> getPaymentDetailsByPaymentId(Long paymentId) {
     validatePositiveId(paymentId, "paymentId");
-    paymentRepository.findById(paymentId)
+    paymentRepository.findActiveById(paymentId)
                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy phiếu thu #" + paymentId));
     return paymentDetailRepository.findByPaymentId(paymentId);
 }

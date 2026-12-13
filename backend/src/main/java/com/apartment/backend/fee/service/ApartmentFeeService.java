@@ -133,10 +133,21 @@ public class ApartmentFeeService {
                 .toList();
     }
 
+    private String chargeName(ApartmentFee row, Fee fee) {
+        if (ParkingChargeService.CODE.equals(fee.getFeeCode())) {
+            if (Integer.valueOf(0).equals(row.getCarSnapshot()) && row.getMotorbikeSnapshot() != null
+                    && row.getMotorbikeSnapshot() > 0) return "Phí xe máy";
+            if (Integer.valueOf(0).equals(row.getMotorbikeSnapshot()) && row.getCarSnapshot() != null
+                    && row.getCarSnapshot() > 0) return "Phí ô tô";
+        }
+        return fee.getFeeName();
+    }
+
     private ApartmentFeeResponse response(ApartmentFee c, Fee f, FeeApartment a) {
         return new ApartmentFeeResponse(c.getApartmentFeeId(), c.getApartmentId(), c.getFeeId(), c.getFeePeriod(),
                 c.getAmountDue(), c.getDueDate(), paymentStatus(c),
-                a == null ? "#" + c.getApartmentId() : a.apartmentNumber(), f.getFeeName(), f.getFeeCode(),
+                a == null ? "#" + c.getApartmentId() : a.apartmentNumber(),
+                chargeName(c, f), f.getFeeCode(),
                 f.getFeeCategory(), f.getCalculationType(), c.getDescription(), c.getCreatedAt(),
                 c.getAreaSnapshot(), c.getMotorbikeSnapshot(), c.getCarSnapshot(),
                 (provider(f.getFeeCode()) || "OTHER".equals(f.getFeeCode())) && (!Set.of("PAID", "PARTIAL").contains(c.getPaymentStatus()) || zeroProvider(f, c) && "PAID".equals(c.getPaymentStatus())));

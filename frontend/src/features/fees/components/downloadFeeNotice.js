@@ -17,7 +17,7 @@ const headerFill = rgb(0.94, 0.94, 0.98);
 function wrap(text, font, size, width) {
   const lines = [];
   let line = "";
-  for (const word of String(text).trim().split(/\s+/)) {
+  for (const word of String(text).normalize("NFC").trim().split(/\s+/)) {
     const candidate = line ? `${line} ${word}` : word;
     if (font.widthOfTextAtSize(candidate, size) <= width) {
       line = candidate;
@@ -47,8 +47,11 @@ export async function downloadFeeNotice(notices, period) {
   pdf.registerFontkit(fontkit);
   pdf.setTitle("Thông báo thu phí BlueMoon");
   const [regularData, boldData] = await Promise.all([readFont(regularUrl), readFont(boldUrl)]);
-  const regular = await pdf.embedFont(regularData);
-  const bold = await pdf.embedFont(boldData);
+  // Noto Sans substitutes some Vietnamese glyphs with ccmp. Keeping the cmap glyphs
+  // for NFC text lets pdf-lib produce a matching ToUnicode map for search and copy.
+  const fontOptions = { features: { ccmp: false } };
+  const regular = await pdf.embedFont(regularData, fontOptions);
+  const bold = await pdf.embedFont(boldData, fontOptions);
   const formattedPeriod = `${period.slice(5)}/${period.slice(0, 4)}`;
 
   for (const { apartmentNumber, rows } of notices) {
@@ -61,7 +64,7 @@ export async function downloadFeeNotice(notices, period) {
       y -= 31;
       page.drawText(continued ? "Thông báo thu phí (tiếp theo)" : "Thông báo thu phí", { x: margin, y, size: 22, font: bold, color: ink });
       y -= 26;
-      page.drawText(`Căn hộ ${apartmentNumber}   |   Kỳ thu ${formattedPeriod}`, { x: margin, y, size: 12, font: regular, color: ink });
+      page.drawText(`Căn hộ ${apartmentNumber.normalize("NFC")}   |   Kỳ thu ${formattedPeriod}`, { x: margin, y, size: 12, font: regular, color: ink });
       y -= 22;
       drawRow(["Khoản phí", "Phải đóng", "Đã đóng", "Còn phải đóng", "Hạn thanh toán"], true);
     }

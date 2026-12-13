@@ -35,12 +35,12 @@ public class PaymentController {
 
     @PostMapping("/payments")
     public ResponseEntity<PaymentResponse> confirmPayment(@Valid @RequestBody ConfirmPaymentRequest request, HttpServletRequest http) {
-        Payment payment = paymentService.confirmPayment(
-                request.getApartmentId(),
-                request.getApartmentFeeIds(),
-                request.getPaymentMethod(),
-                CurrentActor.id(http)
-        );
+        Long actor = CurrentActor.id(http);
+        Payment payment = request.getExpectedTotal() == null
+                ? paymentService.confirmPayment(request.getApartmentId(), request.getApartmentFeeIds(),
+                    request.getPaymentMethod(), actor)
+                : paymentService.confirmPayment(request.getApartmentId(), request.getApartmentFeeIds(),
+                    request.getPaymentMethod(), actor, request.getExpectedTotal());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(toPaymentResponse(payment));
     }

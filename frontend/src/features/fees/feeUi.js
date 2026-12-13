@@ -1,13 +1,14 @@
 export const feeNames = {SERVICE:'Phí dịch vụ', MANAGEMENT:'Phí quản lý', PARKING:'Phí gửi xe', ELECTRICITY:'Phí điện', WATER:'Phí nước', INTERNET:'Phí internet', DONATION:'Quỹ quyên góp', OTHER:'Khác'};
 export const categories = {MANDATORY:'Bắt buộc', VOLUNTARY:'Tự nguyện', OTHER:'Khác'};
-export const calculations = {AREA:'Theo diện tích', VEHICLE:'Theo phương tiện', PROVIDER:'Theo nhà cung cấp', DONATION:'Theo số tiền quyên góp', FIXED:'Cố định', PER_UNIT:'Theo đơn vị'};
+export const calculations = {AREA:'Theo diện tích', VEHICLE_INCREMENTAL:'Xe phát sinh (chưa lập toàn tòa)', VEHICLE:'Theo phương tiện', PROVIDER:'Theo nhà cung cấp', DONATION:'Theo số tiền quyên góp', FIXED:'Cố định', PER_UNIT:'Theo đơn vị'};
 export const feeStatuses = {OPEN:'Đang mở', CLOSED:'Đóng', COMPLETED:'Đã hoàn thành', SCHEDULED:'Chưa mở'};
 export const paymentStatuses = {OVERDUE:'Chậm thanh toán', UNPAID:'Chưa thanh toán', PARTIAL:'Thanh toán một phần', PAID:'Đã thanh toán'};
 export const money = n => n == null ? 'Theo nhà cung cấp' : Number(n).toLocaleString('vi-VN', {maximumFractionDigits:2}) + ' đ';
 
+export const parkingPrice = { MOTORBIKE: 70000, CAR: 1200000 };
 export const parkingRates = [
-    { price: 70000, unit: 'xe máy' },
-    { price: 1200000, unit: 'ô tô' },
+    { price: parkingPrice.MOTORBIKE, unit: 'xe máy' },
+    { price: parkingPrice.CAR, unit: 'ô tô' },
 ].map(({ price, unit }) => `${money(price)}/${unit}/tháng`);
 
 export function feeUnitPrices(fee) {

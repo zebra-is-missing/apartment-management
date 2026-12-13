@@ -1,10 +1,12 @@
 import useRemote from './useRemote'
 import { workspaceApi } from '../api/workspaceApi'
+import { todayMonth } from '../../fees/feeUi'
 
 export function monthPeriod(offset = 0, year, month) {
-    const now = new Date()
-    const date = new Date(year ?? now.getFullYear(), (month ?? now.getMonth() + 1) - 1 + offset, 1)
-    return { granularity: 'MONTH', basis: 'DUE', year: date.getFullYear(), month: date.getMonth() + 1, quarter: Math.floor(date.getMonth() / 3) + 1 }
+    const current = todayMonth()
+    const date = new Date(0)
+    date.setUTCFullYear(year ?? Number(current.year), (month ?? Number(current.month)) - 1 + offset, 1)
+    return { granularity: 'MONTH', basis: 'DUE', year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, quarter: Math.floor(date.getUTCMonth() / 3) + 1 }
 }
 export function useDashboard(year, month) {
     const previous3 = useRemote(workspaceApi.statistics, monthPeriod(-3, year, month))
