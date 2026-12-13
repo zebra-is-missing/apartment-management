@@ -62,11 +62,42 @@ class FeeCampaignTest {
         assertThrows(ResponseStatusException.class,()->service.createFee(monthly("SERVICE","2499")));
         assertThrows(ResponseStatusException.class,()->service.createFee(monthly("SERVICE","16501")));
         assertThrows(ResponseStatusException.class,()->service.createFee(monthly("MANAGEMENT","6999")));
-        when(fees.existsByFeeCodeAndFeePeriod("SERVICE",java.time.YearMonth.from(FeeRules.today()).minusMonths(1).toString())).thenReturn(true);
+        when(fees.findByFeeCodeAndFeePeriod("SERVICE", monthly("SERVICE", "10000").feePeriod()))
+                .thenReturn(Optional.of(new Fee()));
         assertThrows(ResponseStatusException.class,()->service.createFee(monthly("SERVICE","10000")));
         verify(charges,never()).saveAll(any());
     }
-    @Test void parkingSkipsApartmentWithoutVehicles(){service.createFee(monthly("PARKING",null));var rows=generated();assertEquals(1,rows.size());assertEquals(0,new BigDecimal("1340000").compareTo(rows.get(0).getAmountDue()));assertEquals(2,rows.get(0).getMotorbikeSnapshot().intValue());}
+    @Test void parkingBillsOnlyOccupiedApartmentsWithVehicles() {
+        when(apartments.findAllForParkingGeneration()).thenReturn(List.of(
+                new FeeApartment(1L, "A101", new BigDecimal("80.00"), 2, 1),
+                new FeeApartment(2L, "B201", new BigDecimal("65.50"), 0, 0),
+                new FeeApartment(3L, "C301", new BigDecimal("80.00"), 1, 1)));
+
+        service.createFee(monthly("PARKING", null));
+
+        var rows = generated();
+        assertEquals(List.of(1L, 1L), rows.stream().map(ApartmentFee::getApartmentId).toList());
+        assertEquals(0, new BigDecimal("140000").compareTo(rows.get(0).getAmountDue()));
+        assertEquals(2, rows.get(0).getMotorbikeSnapshot());
+        assertEquals(0, new BigDecimal("1200000").compareTo(rows.get(1).getAmountDue()));
+        assertEquals(1, rows.get(1).getCarSnapshot());
+    }
+
+    @Test void existingParkingCampaignSkipsVacantApartmentsWhenBillingRemainingVehicles() {
+        Fee fee = new Fee();
+        fee.setFeeId(10L);
+        fee.setFeePeriod(monthly("PARKING", null).feePeriod());
+        fee.setCalculationType(ParkingChargeService.INCREMENTAL);
+        when(fees.findByFeeCodeAndFeePeriod("PARKING", fee.getFeePeriod())).thenReturn(Optional.of(fee));
+        when(apartments.remainingForParking(10L)).thenReturn(List.of(
+                new FeeApartment(1L, "A101", new BigDecimal("80.00"), 1, 0),
+                new FeeApartment(3L, "C301", new BigDecimal("80.00"), 1, 1)));
+
+        service.createFee(monthly("PARKING", null));
+
+        assertEquals(List.of(1L), generated().stream().map(ApartmentFee::getApartmentId).toList());
+        verify(apartments).findAllForParkingGeneration();
+    }
     @Test void utilitiesStartWithNullAmount(){service.createFee(monthly("WATER",null));var rows=generated();assertEquals(2,rows.size());assertNull(rows.get(0).getAmountDue());}
     @Test void donationDoesNotGenerateCharges(){var now=FeeRules.today();service.createFee(new FeeRequest("DONATION","Quỹ A",null,null,now,now.plusDays(1),""));verify(charges,never()).saveAll(any());}
     @Test void expiredDonationCannotBeUsed(){Fee f=new Fee();f.setFeeCode("DONATION");f.setIsActive(true);f.setOpenUntil(FeeRules.today().minusDays(1));when(fees.findForUpdate(10L)).thenReturn(Optional.of(f));assertThrows(ResponseStatusException.class,()->chargeService.createApartmentFee(new ApartmentFeeRequest(1L,10L,"VOLUNTARY",BigDecimal.TEN,"")));verify(charges,never()).save(any());}

@@ -45,11 +45,18 @@ export const apartmentApi = {
 
   getVehicles: (id, options) => request(`/${id}/vehicles`, options),
 
-  registerVehicle: (id, data) =>
-    request(`/${id}/vehicles`, {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
+  previewVehicleParking: (id, { type, alreadyCounted }, options) =>
+    request(`/${id}/vehicles/parking-preview?${new URLSearchParams({ type, alreadyCounted })}`, options),
+
+  registerVehicle: (apartmentId, data) =>
+    request(`/${apartmentId}/vehicles`, { method: "POST", body: JSON.stringify(data) }),
+
+  updateVehicle: (apartmentId, vehicleId, data) =>
+    request(`/${apartmentId}/vehicles/${vehicleId}`, { method: "PUT", body: JSON.stringify(data) }),
+
+  cancelVehicle: (apartmentId, vehicleId) =>
+    request(`/${apartmentId}/vehicles/${vehicleId}/cancel`, { method: "POST" }),
+
 
   create: (data) =>
     request("", {

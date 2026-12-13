@@ -21,6 +21,17 @@ public interface ApartmentFeeRepository
 
     List<ApartmentFee> findByFeeId(Long feeId);
 
+    List<ApartmentFee> findByFeeIdAndApartmentIdOrderByApartmentFeeId(Long feeId, Long apartmentId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        select af from ApartmentFee af
+        where af.apartmentId = :apartmentId and af.feeId = :feeId and af.feePeriod = :period
+        order by af.apartmentFeeId
+        """)
+    List<ApartmentFee> findParkingForUpdate(@Param("feeId") Long feeId, @Param("apartmentId") Long apartmentId,
+                                            @Param("period") String period);
+
     List<ApartmentFee> findByFeePeriod(String feePeriod);
 
     List<ApartmentFee> findByPaymentStatus(String paymentStatus);

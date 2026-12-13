@@ -60,10 +60,22 @@ public class FeeService {
             fee.setOpenUntil(r.openUntil());
             return response(fees.save(fee), List.of());
         }
-        var period = billableMonth(r.feePeriod());
+        boolean parking = ParkingChargeService.CODE.equals(code);
+        var period = parking ? month(r.feePeriod()) : billableMonth(r.feePeriod());
+        var generationDay = today();
+        var currentMonth = java.time.YearMonth.from(generationDay);
+        if (parking && period.isAfter(currentMonth)) throw bad("Chưa đến kỳ mở khoản thu");
+        // Current parking generation and vehicle registration share apartment row locks.
+        var parkingApartments = parking ? apartments.findAllForParkingGeneration() : List.<FeeApartment>of();
         fee.setFeePeriod(period.toString());
-        if (fees.existsByFeeCodeAndFeePeriod(code, period.toString()))
-            throw conflict("Loại phí đã tồn tại trong kỳ thu này");
+        var existing = fees.findByFeeCodeAndFeePeriod(code, period.toString());
+        if (existing.isPresent()) {
+            fee = existing.get();
+            if (!parking || !ParkingChargeService.INCREMENTAL.equals(fee.getCalculationType()))
+                throw conflict("Loại phí đã tồn tại trong kỳ thu này");
+            fee.setDescription(r.description());
+            parkingApartments = apartments.remainingForParking(fee.getFeeId());
+        }
         fee.setFeeCategory("MANDATORY");
         if (area(code)) {
             BigDecimal price = r.unitPrice();
@@ -75,10 +87,25 @@ public class FeeService {
         } else
             fee.setCalculationType(provider(code) ? "PROVIDER" : "VEHICLE");
         Fee saved = fees.saveAndFlush(fee);
+        // Older incremental campaigns may already occupy slot 1.
+        Map<Long, Integer> lastSequence = existing.isEmpty() ? Map.of() : charges.findByFeeId(saved.getFeeId())
+                .stream().collect(Collectors.toMap(ApartmentFee::getApartmentId, ApartmentFee::getContributionNo, Math::max));
+        var occupiedApartments = apartments.findOccupiedOn(generationDay);
+        if (parking) {
+            var occupiedIds = occupiedApartments.stream().map(FeeApartment::apartmentId).collect(Collectors.toSet());
+            parkingApartments = parkingApartments.stream().filter(a -> occupiedIds.contains(a.apartmentId())).toList();
+        }
         List<ApartmentFee> generated = new ArrayList<>();
-        for (FeeApartment a : apartments.findOccupiedOn(today())) {
-            if ("PARKING".equals(code) && a.motorbikeCount() == 0 && a.carCount() == 0)
+        for (FeeApartment a : parking ? parkingApartments : occupiedApartments) {
+            if (parking) {
+                if (a.motorbikeCount() > 0)
+                    generated.add(parkingRow(saved, a, 0, a.motorbikeCount(), 0));
+                if (a.carCount() > 0) {
+                    int sequence = Math.addExact(lastSequence.getOrDefault(a.apartmentId(), 0), 1);
+                    generated.add(parkingRow(saved, a, sequence, 0, a.carCount()));
+                }
                 continue;
+            }
             ApartmentFee c = new ApartmentFee();
             c.setApartmentId(a.apartmentId());
             c.setFeeId(saved.getFeeId());
@@ -91,17 +118,27 @@ public class FeeService {
                 c.setAreaSnapshot(a.area());
                 c.setAmountDue(money(
                         a.area().multiply(saved.getUnitPrice()).setScale(2, java.math.RoundingMode.HALF_UP), false));
-            } else if ("PARKING".equals(code)) {
-                c.setMotorbikeSnapshot(a.motorbikeCount());
-                c.setCarSnapshot(a.carCount());
-                c.setAmountDue(money(BigDecimal.valueOf(a.motorbikeCount()).multiply(BigDecimal.valueOf(70000))
-                        .add(BigDecimal.valueOf(a.carCount()).multiply(BigDecimal.valueOf(1200000))), false));
             } else
                 c.setAmountDue(null);
             generated.add(c);
         }
         charges.saveAll(generated);
-        return response(saved, generated);
+        return response(saved, existing.isPresent() ? charges.findByFeeId(saved.getFeeId()) : generated);
+    }
+
+    private ApartmentFee parkingRow(Fee fee, FeeApartment apartment, int sequence, int bikes, int cars) {
+        var row = new ApartmentFee();
+        row.setApartmentId(apartment.apartmentId());
+        row.setFeeId(fee.getFeeId());
+        row.setFeePeriod(fee.getFeePeriod());
+        row.setContributionNo(sequence);
+        row.setDueDate(month(fee.getFeePeriod()).plusMonths(1).atEndOfMonth());
+        row.setCreatedAt(java.time.LocalDateTime.now(ZONE));
+        row.setDescription(fee.getDescription());
+        row.setMotorbikeSnapshot(bikes);
+        row.setCarSnapshot(cars);
+        row.setAmountDue(money(ParkingChargeService.monthlyAmount(bikes, cars), true));
+        return row;
     }
 
     // Only description may change; financial terms cannot be retroactively altered.

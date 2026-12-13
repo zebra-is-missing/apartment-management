@@ -13,6 +13,8 @@ import com.apartment.backend.resident.entity.Resident;
 import com.apartment.backend.resident.repository.ApartmentResidentRepository;
 import com.apartment.backend.resident.repository.ResidentRepository;
 import com.apartment.backend.resident.repository.ResidenceDeclarationRepository;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
@@ -95,7 +97,21 @@ public class ResidentService {
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy cư dân với ID: " + id));
 
         applyResidentFields(resident, request);
-        var updated = residentRepository.save(resident);
+        Resident updated;
+        try {
+            updated = residentRepository.save(resident);
+            residentRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            if (ex.getCause() instanceof ConstraintViolationException violation) {
+                String constraint = violation.getConstraintName();
+                if ("uq_residents_national_id".equals(constraint)
+                        || "residents.uq_residents_national_id".equals(constraint)) {
+                    throw new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST, "Số CCCD đã được sử dụng cho cư dân khác.", ex);
+                }
+            }
+            throw ex;
+        }
         syncApartmentLink(updated, request);
 
         return toResponse(updated, apartmentResidentRepository.findByResident_Id(updated.getId()));

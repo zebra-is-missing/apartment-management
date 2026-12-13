@@ -29,20 +29,3 @@
 .app-dialog .modal-footer {
   bottom: 0;
 }
-
-.app-dialog .dialog-fields {
-  display: grid;
-  gap: 16px;
-}
-
-.app-dialog .dialog-checkbox {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.app-dialog .dialog-checkbox input {
-  flex: none;
-  margin-top: 4px;
-  width: auto;
-}

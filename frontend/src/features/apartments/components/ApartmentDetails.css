@@ -92,3 +92,26 @@
 .apartment-resident-list a > :first-child { flex: 1; overflow-wrap: anywhere; }
 .apartment-resident-list strong { color: var(--primary); }
 .apartment-resident-list small { display: block; margin-top: 4px; color: var(--muted); }
+
+.apartment-overview .surface-heading h4 {
+  margin: 0;
+}
+
+.apartment-vehicle-form fieldset {
+  display: grid;
+  gap: 12px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.vehicle-legacy-option {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.apartment-vehicle-facts .data-table td:last-child {
+  min-width: 150px;
+}

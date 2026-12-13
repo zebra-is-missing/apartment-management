@@ -43,7 +43,7 @@ function LoadState({ resource, label }) {
   return null;
 }
 
-function ApartmentContents({ apartment, isAdmin }) {
+function ApartmentContents({ apartment, isAdmin, reloadApartment }) {
   const id = apartment.id;
   const { hash, search } = useLocation();
   const membersSection = useRef(null);
@@ -88,7 +88,7 @@ function ApartmentContents({ apartment, isAdmin }) {
         </dl>
       </section>
 
-      {isAdmin && <ApartmentVehicles apartmentId={id} />}
+      {isAdmin && <ApartmentVehicles apartmentId={id} onChange={() => { reloadApartment(); fees.reload(); }} />}
 
       <section ref={membersSection} className="surface" id="thanh-vien" aria-labelledby="apartment-members-title">
         <div className="surface-heading">
@@ -163,7 +163,7 @@ export default function ApartmentDetailsPage({ isAdmin }) {
         <Link className="btn btn-secondary" to="/apartments">← Danh sách căn hộ</Link>
       </nav>
       <LoadState resource={apartment} label="thông tin căn hộ" />
-      {apartment.data && <ApartmentContents key={apartment.data.id} apartment={apartment.data} isAdmin={isAdmin} />}
+      {apartment.data && <ApartmentContents key={apartment.data.id} apartment={apartment.data} isAdmin={isAdmin} reloadApartment={apartment.reload} />}
     </div>
   );
 }

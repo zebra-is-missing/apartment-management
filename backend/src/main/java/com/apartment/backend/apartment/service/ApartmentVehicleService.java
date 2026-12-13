@@ -5,6 +5,9 @@ import com.apartment.backend.apartment.entity.ApartmentVehicle;
 import com.apartment.backend.apartment.entity.ApartmentVehicle.Type;
 import com.apartment.backend.apartment.repository.ApartmentRepository;
 import com.apartment.backend.apartment.repository.ApartmentVehicleRepository;
+import com.apartment.backend.fee.service.ParkingChargeService;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -12,22 +15,32 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 @Service
 public class ApartmentVehicleService {
     private final ApartmentRepository apartments;
     private final ApartmentVehicleRepository vehicles;
     private final Clock clock;
+    private final ParkingChargeService parking;
+    private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    public ApartmentVehicleService(ApartmentRepository apartments, ApartmentVehicleRepository vehicles, Clock clock) {
+    public ApartmentVehicleService(ApartmentRepository apartments, ApartmentVehicleRepository vehicles, Clock clock, ParkingChargeService parking) {
         this.apartments = apartments;
         this.vehicles = vehicles;
-        this.clock = clock;
+        this.clock = clock.withZone(VIETNAM);
+        this.parking = parking;
     }
 
-    public record Registry(List<ApartmentVehicle> vehicles, int unlistedMotorbikes, int unlistedCars) {}
+    public record Registry(List<ApartmentVehicle> vehicles, int unlistedMotorbikes, int unlistedCars,
+                           int motorbikeCount, int carCount, BigDecimal parkingEstimate) {}
+    public record RegistrationResult(@JsonUnwrapped ApartmentVehicle vehicle, ParkingChargeService.Result parking) {}
 
     @Transactional(readOnly = true)
     public Registry list(Long apartmentId) {
@@ -40,13 +53,25 @@ public class ApartmentVehicleService {
             if (vehicle.getType() == Type.MOTORBIKE) motorbikes++;
             else cars++;
         }
-        return new Registry(registrations, apartment.getMotorbikeCount() - motorbikes, apartment.getCarCount() - cars);
+        int totalMotorbikes = apartment.getMotorbikeCount();
+        int totalCars = apartment.getCarCount();
+        return new Registry(registrations, totalMotorbikes - motorbikes, totalCars - cars, totalMotorbikes,
+                totalCars, ParkingChargeService.monthlyAmount(totalMotorbikes, totalCars));
     }
 
-    @Transactional
-    public ApartmentVehicle register(Long apartmentId, String plate, Type type, String model, LocalDate day, boolean alreadyCounted) {
+    @Transactional(readOnly = true)
+    public ParkingChargeService.Preview preview(Long apartmentId, Type type, boolean alreadyCounted) {
+        Apartment apartment = apartments.findById(apartmentId).orElseThrow(ApartmentVehicleService::missingApartment);
+        return parking.preview(apartment, type, alreadyCounted, YearMonth.now(clock));
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public RegistrationResult register(Long apartmentId, String plate, Type type, String model, LocalDate day,
+                                       boolean alreadyCounted, ParkingChargeService.Preview confirmed, UUID registrationRequestId, Long actor) {
         Apartment apartment = lockApartment(apartmentId);
-        if (day.isAfter(LocalDate.now(clock))) throw bad("Ngày đăng ký không được sau hôm nay.");
+        parking.requireUnusedRequest(apartmentId, registrationRequestId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (day.isAfter(now.toLocalDate())) throw bad("Ngày đăng ký không được sau hôm nay.");
         int total = count(apartment, type);
         if (alreadyCounted) {
             if (apartments.countRegisteredVehicles(apartmentId, type.name()) >= total) {
@@ -54,9 +79,11 @@ public class ApartmentVehicleService {
             }
         } else {
             if (total == Integer.MAX_VALUE) throw conflict("Số lượng xe đã đạt giới hạn.");
-            setCount(apartment, type, total + 1);
         }
-        return savePlate(new ApartmentVehicle(apartmentId, normalizePlate(plate), type, normalizeModel(model), day));
+        ApartmentVehicle vehicle = savePlate(new ApartmentVehicle(apartmentId, normalizePlate(plate), type, normalizeModel(model), day));
+        var result = parking.apply(apartment, vehicle, alreadyCounted, now, confirmed, registrationRequestId, actor);
+        if (!alreadyCounted) setCount(apartment, type, total + 1);
+        return new RegistrationResult(vehicle, result);
     }
 
     @Transactional

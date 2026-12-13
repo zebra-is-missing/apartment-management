@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { apartmentPath } from "../../apartments/apartmentPaths";
+import CorrectionDialog from "../../payment/components/CorrectionDialog";
+import "../../payment/corrections.css";
 import useRemote from "../../payment/hooks/useRemote";
 import { feeCollectionPath } from "../../payment/paymentPaths";
 import ApartmentFeeForm from "../components/ApartmentFeeForm";
@@ -29,6 +31,8 @@ export default function ApartmentFeeList({ isAdmin = false }) {
   const [form, setForm] = useState(null);
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState(null);
+  const [lastDeleted, setLastDeleted] = useState(null);
   const [noticeOpen, setNoticeOpen] = useState(false);
 
   const { data: apartments = [], error: apartmentError, reload: reloadApartments } = useRemote(loadApartments);
@@ -104,6 +108,19 @@ export default function ApartmentFeeList({ isAdmin = false }) {
           onCancel={() => setForm(null)}
         />
       )}
+      {lastDeleted && <p className="alert alert-success" role="status">Đã xóa khoản thu #{lastDeleted}. <Link to={`/payments/corrections?action=DELETE_CHARGE&originalId=${lastDeleted}`}>Xem nhật ký</Link></p>}
+      {isAdmin && deleting && (
+        <CorrectionDialog action="DELETE_CHARGE" originalId={deleting.apartmentFeeId} onDismiss={() => setDeleting(null)}
+          onComplete={() => { setLastDeleted(deleting.apartmentFeeId); setDeleting(null); reload(); }}>
+          <dl className="receipt-fields">
+            <div><dt>Căn hộ</dt><dd>{deleting.apartmentNumber}</dd></div>
+            <div><dt>Khoản thu</dt><dd>{deleting.feeName}</dd></div>
+            <div><dt>Kỳ thu</dt><dd>{period(deleting.feePeriod)}</dd></div>
+            <div><dt>Số tiền</dt><dd>{money(deleting.amountDue)}</dd></div>
+            <div><dt>Tình trạng</dt><dd>{paymentStatuses[deleting.paymentStatus] ?? deleting.paymentStatus}</dd></div>
+          </dl>
+        </CorrectionDialog>
+      )}
       <div className="fee-filters">
         <select aria-label="Lọc khoản thu theo căn hộ" value={apartmentFilter}
           onChange={(event) => switchApartment(event.target.value)}>
@@ -174,6 +191,11 @@ export default function ApartmentFeeList({ isAdmin = false }) {
                           onClick={() => setForm({ item: charge, scope: apartmentFilter })}>
                           Chi tiết
                         </button>
+                        {isAdmin && (["UNPAID", "OVERDUE"].includes(charge.paymentStatus)
+                          || (charge.paymentStatus === "PAID" && charge.amountDue != null && Number(charge.amountDue) === 0)) && (
+                          <button type="button" className="btn btn-secondary btn-sm" disabled={refreshing}
+                            onClick={() => setDeleting(charge)}>Xóa khoản thu</button>
+                        )}
                         {charge.paymentStatus !== "PAID" && (
                           <Link className="btn btn-primary btn-sm fee-pay-link" to={charge.feeCode === "DONATION" ? `/payments/funds?feeId=${charge.feeId}` : feeCollectionPath(charge)}>Thanh toán</Link>
                         )}
