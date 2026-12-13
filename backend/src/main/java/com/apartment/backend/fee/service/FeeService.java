@@ -76,7 +76,7 @@ public class FeeService {
             fee.setCalculationType(provider(code) ? "PROVIDER" : "VEHICLE");
         Fee saved = fees.saveAndFlush(fee);
         List<ApartmentFee> generated = new ArrayList<>();
-        for (FeeApartment a : apartments.findAll()) {
+        for (FeeApartment a : apartments.findOccupiedOn(today())) {
             if ("PARKING".equals(code) && a.motorbikeCount() == 0 && a.carCount() == 0)
                 continue;
             ApartmentFee c = new ApartmentFee();

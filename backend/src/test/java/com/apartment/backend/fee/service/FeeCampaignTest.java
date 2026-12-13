@@ -25,7 +25,7 @@ class FeeCampaignTest {
         chargeService=new ApartmentFeeService(charges,fees,apartments);
         when(fees.saveAndFlush(any(Fee.class))).thenAnswer(i->{Fee f=i.getArgument(0);f.setFeeId(10L);return f;});
         when(fees.save(any(Fee.class))).thenAnswer(i->{Fee f=i.getArgument(0);f.setFeeId(10L);return f;});
-        when(apartments.findAll()).thenReturn(List.of(new FeeApartment(1L,"A101",new BigDecimal("80.00"),2,1),new FeeApartment(2L,"B201",new BigDecimal("65.50"),0,0)));
+        when(apartments.findOccupiedOn(any(LocalDate.class))).thenReturn(List.of(new FeeApartment(1L,"A101",new BigDecimal("80.00"),2,1),new FeeApartment(2L,"B201",new BigDecimal("65.50"),0,0)));
     }
     FeeRequest monthly(String code,String price){return new FeeRequest(code,null,price==null?null:new BigDecimal(price),java.time.YearMonth.from(FeeRules.today()).minusMonths(1).toString(),null,null,"Test");}
     @SuppressWarnings({"rawtypes","unchecked"}) List<ApartmentFee> generated(){
@@ -49,12 +49,14 @@ class FeeCampaignTest {
         FeeRules.setUtilityAmount(charge, BigDecimal.TEN);
         assertEquals("UNPAID",charge.getPaymentStatus());
     }
-    @Test void serviceFeeCreatesForAllApartments(){
+    @Test void serviceFeeCreatesForOccupiedApartments(){
         assertEquals("OPEN",service.createFee(monthly("SERVICE","10000")).status());
         var rows=generated();assertEquals(2,rows.size());
         assertEquals(0,new BigDecimal("800000").compareTo(rows.get(0).getAmountDue()));
         assertEquals(0,new BigDecimal("655000").compareTo(rows.get(1).getAmountDue()));
         assertEquals("UNPAID",rows.get(0).getPaymentStatus());assertEquals(java.time.YearMonth.from(FeeRules.today()).atEndOfMonth(),rows.get(0).getDueDate());
+        verify(apartments).findOccupiedOn(any(LocalDate.class));
+        verify(apartments, never()).findAll();
     }
     @Test void invalidPriceAndDuplicateAreRejected(){
         assertThrows(ResponseStatusException.class,()->service.createFee(monthly("SERVICE","2499")));

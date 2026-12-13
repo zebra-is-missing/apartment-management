@@ -86,8 +86,9 @@ function ApartmentContents({ apartment, isAdmin }) {
           <div><dt>Loại căn hộ</dt><dd>{apartment.apartmentType || "—"}</dd></div>
           <div><dt>Đang cư trú</dt><dd>{residents.data && members.length ? `${currentCount} người` : "Chưa có thông tin"}</dd></div>
         </dl>
-        {isAdmin && <ApartmentVehicles apartmentId={id} />}
       </section>
+
+      {isAdmin && <ApartmentVehicles apartmentId={id} />}
 
       <section ref={membersSection} className="surface" id="thanh-vien" aria-labelledby="apartment-members-title">
         <div className="surface-heading">

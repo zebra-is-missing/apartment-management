@@ -45,6 +45,12 @@ export const apartmentApi = {
 
   getVehicles: (id, options) => request(`/${id}/vehicles`, options),
 
+  registerVehicle: (id, data) =>
+    request(`/${id}/vehicles`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
   create: (data) =>
     request("", {
       method: "POST",
