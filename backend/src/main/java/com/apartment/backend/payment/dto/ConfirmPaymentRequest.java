@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public class ConfirmPaymentRequest {
@@ -23,6 +24,11 @@ public class ConfirmPaymentRequest {
 
     // Legacy clients may send this field; controllers never use it as identity.
     private Long receivedBy;
+
+    private BigDecimal expectedTotal;
+
+    public BigDecimal getExpectedTotal() { return expectedTotal; }
+    public void setExpectedTotal(BigDecimal expectedTotal) { this.expectedTotal = expectedTotal; }
 
     public ConfirmPaymentRequest() {
     }

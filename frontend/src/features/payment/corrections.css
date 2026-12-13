@@ -1,0 +1,61 @@
+.correction-form {
+    display: grid;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.correction-form fieldset {
+    display: grid;
+    gap: 12px;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+.correction-form textarea {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font: inherit;
+    resize: vertical;
+}
+
+.correction-checkbox {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.correction-reason {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.payment-corrections {
+    min-width: 0;
+}
+
+.payment-corrections .workspace-filters .page-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+}
+
+.payment-corrections .data-table {
+    min-width: 820px;
+    table-layout: fixed;
+}
+
+.payment-corrections .data-table td {
+    overflow-wrap: anywhere;
+}
+
+.payment-corrections .data-table th:nth-child(4) {
+    width: 24%;
+}
+
+.payment-corrections .data-table th:last-child {
+    width: 90px;
+}

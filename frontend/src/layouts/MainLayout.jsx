@@ -157,7 +157,7 @@ export default function MainLayout({ account, onLogout }) {
                 <PaymentIcon name="building" /> BlueMoon
               </NavLink>
               <PaymentIcon name="chevron" size={14} />
-              <strong aria-current="page">{location.pathname === '/account' ? 'Tài khoản' : current?.label}</strong>
+              <strong aria-current="page">{location.pathname === '/account' ? 'Tài khoản' : location.pathname === '/payments/corrections' ? 'Nhật ký điều chỉnh' : current?.label}</strong>
             </nav>
           </div>
 

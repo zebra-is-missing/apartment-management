@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import java.time.LocalDate;
 import java.util.*;
 
 @RestController
@@ -36,9 +37,14 @@ public class FeeCorrectionController {
     }
 
     @GetMapping("/payment-workspace/corrections")
-    public List<Map<String, Object>> history(@RequestParam(defaultValue = "0") int page, HttpServletRequest request) {
+    public List<Map<String, Object>> history(@RequestParam(defaultValue = "0") int page,
+            @RequestParam(required = false) String action, @RequestParam(required = false) Long originalId,
+            @RequestParam(required = false) Long apartmentId, @RequestParam(required = false) String actor,
+            @RequestParam(required = false) String search, @RequestParam(required = false) LocalDate from,
+            @RequestParam(required = false) LocalDate to, HttpServletRequest request) {
         admin(request);
-        return service.history(page);
+        return service.history(new FeeCorrectionService.HistoryFilter(page, action, originalId, apartmentId,
+                actor, search, from, to));
     }
     private static Long admin(HttpServletRequest request) {
         if (!(request.getAttribute(AuthInterceptor.AUTH_PRINCIPAL_ATTR) instanceof AuthPrincipal principal))

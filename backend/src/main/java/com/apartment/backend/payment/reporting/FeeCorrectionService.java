@@ -1,12 +1,14 @@
 package com.apartment.backend.payment.reporting;
 
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -18,7 +20,7 @@ public class FeeCorrectionService {
         this.jdbc = jdbc; this.clock = clock;
     }
 
-    // Snapshot before removing live records. A failure rolls back both the audit and correction.
+    // Capture the original charge and receipt fields before changing live accounting records.
     private static final String CHARGE_JSON = """
         JSON_OBJECT('apartmentFeeId', af.apartment_fee_id, 'apartmentId', af.apartment_id,
             'apartmentNumber', a.apartment_number, 'feeId', af.fee_id, 'feeName', f.fee_name,
@@ -39,7 +41,10 @@ public class FeeCorrectionService {
         if (!refunded) throw bad("Cần xác nhận đã hoàn tiền trước khi hủy phiếu.");
         Map<String, Object> args = Map.of("id", id);
         var payments = jdbc.queryForList("SELECT * FROM payments WHERE payment_id = :id FOR UPDATE", args);
-        if (payments.isEmpty()) throw missing("Phiếu thu không tồn tại hoặc đã bị hủy.");
+        if (payments.isEmpty() || Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM fee_correction_audit
+                    WHERE action_type = 'CANCEL_PAYMENT' AND original_id = :id)
+                """, args, Boolean.class))) throw missing("Phiếu thu không tồn tại hoặc đã bị hủy.");
         var payment = payments.get(0);
         var details = jdbc.queryForList("SELECT apartment_fee_id, amount_paid FROM payment_details WHERE payment_id = :id ORDER BY apartment_fee_id", args);
         if (details.isEmpty()) throw conflict("Phiếu không có chi tiết; cần đối chiếu dữ liệu.");
@@ -72,7 +77,6 @@ public class FeeCorrectionService {
         if (!donations.isEmpty()) jdbc.update("DELETE FROM apartment_fees WHERE apartment_fee_id IN (:ids)", Map.of("ids", donations));
         // Other obligations return to unpaid; overdue is derived from the original due date.
         jdbc.update("UPDATE apartment_fees SET payment_status = 'UNPAID' WHERE apartment_fee_id IN (:ids)", Map.of("ids", ids));
-        jdbc.update("DELETE FROM payments WHERE payment_id = :id", args);
     }
 
     @Transactional
@@ -104,16 +108,47 @@ public class FeeCorrectionService {
                     "name", name, "at", LocalDateTime.now(clock), "refund", refund, "snapshot", snapshot));
     }
 
+    public record HistoryFilter(int page, String action, Long originalId, Long apartmentId,
+                                String actor, String search, LocalDate from, LocalDate to) {}
+
     @Transactional(readOnly = true)
     public List<Map<String, Object>> history(int page) {
-        if (page < 0 || page > 1000000) throw bad("Trang không hợp lệ.");
+        return history(new HistoryFilter(page, null, null, null, null, null, null, null));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> history(HistoryFilter filter) {
+        if (filter.page() < 0 || filter.page() > 1000000) throw bad("Trang không hợp lệ.");
+        if (filter.from() != null && filter.to() != null && filter.from().isAfter(filter.to()))
+            throw bad("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
+        var args = new MapSqlParameterSource().addValue("offset", filter.page() * 50);
+        var terms = new StringJoiner(" AND ", " WHERE ", "");
+        terms.add("action_type IN ('CANCEL_PAYMENT', 'DELETE_CHARGE')");
+        condition(terms, args, "action_type = :action", "action", filter.action());
+        condition(terms, args, "original_id = :originalId", "originalId", filter.originalId());
+        condition(terms, args, "apartment_id = :apartmentId", "apartmentId", filter.apartmentId());
+        condition(terms, args, "INSTR(actor_name, :actor) > 0", "actor", filter.actor());
+        condition(terms, args, """
+            (CAST(audit_id AS CHAR) = :search OR CAST(original_id AS CHAR) = :search
+             OR INSTR(reason, :search) > 0
+             OR INSTR(JSON_UNQUOTE(JSON_EXTRACT(snapshot, '$.apartmentNumber')), :search) > 0)
+            """, "search", filter.search());
+        condition(terms, args, "corrected_at >= :from", "from", filter.from());
+        condition(terms, args, "corrected_at < DATE_ADD(:to, INTERVAL 1 DAY)", "to", filter.to());
         return jdbc.queryForList("""
             SELECT audit_id AS auditId, action_type AS actionType, original_id AS originalId,
                 apartment_id AS apartmentId, reason, actor_name AS actorName, corrected_at AS correctedAt,
                 refund_amount AS refundAmount, CAST(snapshot AS CHAR CHARACTER SET utf8mb4) AS snapshot
-            FROM fee_correction_audit ORDER BY audit_id DESC LIMIT 50 OFFSET :offset
-            """, Map.of("offset", page * 50));
+            FROM fee_correction_audit
+            """ + terms + " ORDER BY audit_id DESC LIMIT 50 OFFSET :offset", args);
     }
+
+    private static void condition(StringJoiner terms, MapSqlParameterSource args, String sql, String key, Object value) {
+        if (value == null || value instanceof String text && text.isBlank()) return;
+        terms.add(sql);
+        args.addValue(key, value instanceof String text ? text.trim() : value);
+    }
+
     private static BigDecimal decimal(Object value) { return new BigDecimal(value.toString()); }
     private static String validateReason(String reason) {
         if (reason == null || reason.isBlank() || reason.trim().length() > 1000) throw bad("Lý do phải từ 1 đến 1000 ký tự.");

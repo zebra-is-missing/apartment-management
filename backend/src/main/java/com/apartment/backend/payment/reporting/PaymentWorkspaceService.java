@@ -26,9 +26,14 @@ public class PaymentWorkspaceService {
         """;
     private static final String FIELDS = """
         af.apartment_fee_id AS apartmentFeeId, af.apartment_id AS apartmentId,
-        a.apartment_number AS apartmentNumber, af.fee_id AS feeId, f.fee_name AS feeName,
+        a.apartment_number AS apartmentNumber, af.fee_id AS feeId,
+        CASE
+            WHEN f.fee_code = 'PARKING' AND af.motorbike_snapshot > 0 AND af.car_snapshot = 0 THEN 'Phí xe máy'
+            WHEN f.fee_code = 'PARKING' AND af.car_snapshot > 0 AND af.motorbike_snapshot = 0 THEN 'Phí ô tô'
+            ELSE f.fee_name END AS feeName,
         f.fee_category AS feeCategory, f.fee_code AS feeCode, af.fee_period AS feePeriod, af.amount_due AS amountDue,
         af.due_date AS dueDate, af.payment_status AS paymentStatus,
+        af.motorbike_snapshot AS motorbikeSnapshot, af.car_snapshot AS carSnapshot,
         p.payment_id AS paymentId, p.payment_method AS paymentMethod, p.paid_at AS paidAt,
         p.received_by AS receivedBy, u.full_name AS collectorName, p.total_amount AS receiptTotal,
         pd.amount_paid AS amountPaid

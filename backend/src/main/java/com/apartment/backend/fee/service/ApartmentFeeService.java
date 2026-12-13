@@ -26,8 +26,8 @@ public class ApartmentFeeService {
     }
 
     @Transactional(readOnly = true)
-    public List<FeeApartment> getApartments() {
-        return apartments.findAll();
+    public List<FeeApartment> getApartments(String feePeriod) {
+        return feePeriod == null ? apartments.findAll() : apartments.findOccupiedInPeriod(billableMonth(feePeriod));
     }
 
     @Transactional(readOnly = true)
@@ -55,30 +55,29 @@ public class ApartmentFeeService {
     public ApartmentFeeResponse createApartmentFee(ApartmentFeeRequest r) {
         if (r.apartmentId() == null)
             throw bad("Căn hộ chưa được đăng ký");
-        FeeApartment a = apartments.findAll().stream().filter(x -> x.apartmentId().equals(r.apartmentId())).findFirst()
-                .orElseThrow(() -> bad("Căn hộ chưa được đăng ký"));
-        BigDecimal amount = money(r.amountDue(), true);
-        YearMonth period = "OTHER".equals(r.category()) ? billableMonth(r.feePeriod()) : null;
-        Fee fee;
-        if ("VOLUNTARY".equals(r.category())) {
-            throw bad("Hãy sử dụng màn Thu quỹ để ghi nhận đóng góp trực tiếp.");
-        } else if ("OTHER".equals(r.category())) {
-            String name = r.feeName() == null ? "" : r.feeName().trim();
-            if (name.isEmpty() || name.length() > 100) throw bad("Tên khoản thu phải từ 1 đến 100 ký tự");
-            fee = fees.findFirstByFeeCodeAndFeeNameIgnoreCaseOrderByFeeIdAsc("OTHER", name)
-                    .map(existing -> fees.findForUpdate(existing.getFeeId()).orElseThrow())
-                    .orElseGet(() -> {
-                        Fee created = new Fee();
-                        created.setFeeCode("OTHER");
-                        created.setFeeName(name);
-                        created.setFeeCategory("MANDATORY");
-                        created.setCalculationType("FIXED");
-                        created.setUnitPrice(BigDecimal.ZERO);
-                        created.setIsActive(true);
-                        return fees.saveAndFlush(created);
-                    });
-        } else
+        if (!"OTHER".equals(r.category())) {
+            if ("VOLUNTARY".equals(r.category())) throw bad("Hãy sử dụng màn Thu quỹ để ghi nhận đóng góp trực tiếp.");
             throw bad("Khoản bắt buộc được tạo tự động từ loại phí");
+        }
+        YearMonth period = billableMonth(r.feePeriod());
+        FeeApartment a = apartments.findOccupiedInPeriod(period).stream()
+                .filter(x -> x.apartmentId().equals(r.apartmentId())).findFirst()
+                .orElseThrow(() -> bad("Căn hộ không có cư dân trong kỳ thu hoặc chưa được đăng ký"));
+        BigDecimal amount = money(r.amountDue(), true);
+        String name = r.feeName() == null ? "" : r.feeName().trim();
+        if (name.isEmpty() || name.length() > 100) throw bad("Tên khoản thu phải từ 1 đến 100 ký tự");
+        Fee fee = fees.findFirstByFeeCodeAndFeeNameIgnoreCaseOrderByFeeIdAsc("OTHER", name)
+                .map(existing -> fees.findForUpdate(existing.getFeeId()).orElseThrow())
+                .orElseGet(() -> {
+                    Fee created = new Fee();
+                    created.setFeeCode("OTHER");
+                    created.setFeeName(name);
+                    created.setFeeCategory("MANDATORY");
+                    created.setCalculationType("FIXED");
+                    created.setUnitPrice(BigDecimal.ZERO);
+                    created.setIsActive(true);
+                    return fees.saveAndFlush(created);
+                });
         if (charges.existsByApartmentIdAndFeeIdAndFeePeriod(a.apartmentId(), fee.getFeeId(), period.toString()))
             throw conflict("Căn hộ đã có khoản thu này trong kỳ");
         ApartmentFee c = new ApartmentFee();
@@ -133,10 +132,21 @@ public class ApartmentFeeService {
                 .toList();
     }
 
+    private String chargeName(ApartmentFee row, Fee fee) {
+        if (ParkingChargeService.CODE.equals(fee.getFeeCode())) {
+            if (Integer.valueOf(0).equals(row.getCarSnapshot()) && row.getMotorbikeSnapshot() != null
+                    && row.getMotorbikeSnapshot() > 0) return "Phí xe máy";
+            if (Integer.valueOf(0).equals(row.getMotorbikeSnapshot()) && row.getCarSnapshot() != null
+                    && row.getCarSnapshot() > 0) return "Phí ô tô";
+        }
+        return fee.getFeeName();
+    }
+
     private ApartmentFeeResponse response(ApartmentFee c, Fee f, FeeApartment a) {
         return new ApartmentFeeResponse(c.getApartmentFeeId(), c.getApartmentId(), c.getFeeId(), c.getFeePeriod(),
                 c.getAmountDue(), c.getDueDate(), paymentStatus(c),
-                a == null ? "#" + c.getApartmentId() : a.apartmentNumber(), f.getFeeName(), f.getFeeCode(),
+                a == null ? "#" + c.getApartmentId() : a.apartmentNumber(),
+                chargeName(c, f), f.getFeeCode(),
                 f.getFeeCategory(), f.getCalculationType(), c.getDescription(), c.getCreatedAt(),
                 c.getAreaSnapshot(), c.getMotorbikeSnapshot(), c.getCarSnapshot(),
                 (provider(f.getFeeCode()) || "OTHER".equals(f.getFeeCode())) && (!Set.of("PAID", "PARTIAL").contains(c.getPaymentStatus()) || zeroProvider(f, c) && "PAID".equals(c.getPaymentStatus())));

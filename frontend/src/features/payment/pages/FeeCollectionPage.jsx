@@ -120,7 +120,10 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
         } catch (error) {
             if (!retry && error.status >= 400 && error.status < 500 && error.status !== 408) setStoredPending(null)
             else setMessage({ error: 'Chưa xác định được kết quả ghi nhận. Đừng thu lại tiền; hãy kiểm tra phiếu đang chờ đối chiếu bên dưới.' })
-            if (!retry && error.status >= 400 && error.status < 500 && error.status !== 408) setMessage({ error: error.message })
+            if (!retry && error.status >= 400 && error.status < 500 && error.status !== 408) {
+                setMessage({ error: error.message })
+                records.reload()
+            }
             setConfirming(false)
         } finally { lock.current = false; setSubmitting(false) }
     }
@@ -133,7 +136,7 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
         if (chosen.length > MAX_RECEIPT_ITEMS || total <= 0 || total > 9999999999.99) { setMessage({ error: 'Mỗi phiếu tối đa 100 khoản; tổng tiền phải lớn hơn 0 và không vượt 9.999.999.999,99 đồng.' }); return }
         if (!confirming) { setConfirming(true); return }
         const common = { apartmentId: selectedApartment, paymentMethod: method, receivedBy: Number(effectiveCollector) }
-        const snapshot = { ids: chosen.map(fee => fee.apartmentFeeId), amounts: Object.fromEntries(chosen.map(fee => [fee.apartmentFeeId, cents(voluntary ? amounts[fee.apartmentFeeId] : fee.amountDue)])), voluntary, payload: voluntary ? { ...common, items: chosen.map(fee => ({ apartmentFeeId: fee.apartmentFeeId, amount: Number(amounts[fee.apartmentFeeId]) })) } : { ...common, apartmentFeeIds: chosen.map(fee => fee.apartmentFeeId) } }
+        const snapshot = { ids: chosen.map(fee => fee.apartmentFeeId), amounts: Object.fromEntries(chosen.map(fee => [fee.apartmentFeeId, cents(voluntary ? amounts[fee.apartmentFeeId] : fee.amountDue)])), voluntary, payload: voluntary ? { ...common, items: chosen.map(fee => ({ apartmentFeeId: fee.apartmentFeeId, amount: Number(amounts[fee.apartmentFeeId]) })) } : { ...common, apartmentFeeIds: chosen.map(fee => fee.apartmentFeeId), expectedTotal: total } }
         await execute(snapshot)
     }
     const reconcile = async () => {
@@ -187,7 +190,14 @@ function FeeCollection({ account, initialApartmentId, targetIds }) {
                 const checked = chosen.includes(fee)
                 return <tr key={fee.apartmentFeeId} className={checked ? 'row-selected' : ''}>
                     <td><input aria-label={`Chọn ${readableLabel(fee.feeName)} căn ${readableLabel(fee.apartmentNumber)}`} type="checkbox" checked={checked} disabled={!canCollect(fee) || disabled || !sameReceipt(fee, isTargeted ? firstTarget : chosen[0])} onChange={() => toggle(fee)} /></td>
-                    <td><div className="identity"><span className="fee-icon tone-purple"><PaymentIcon name="building" size={18}/></span><strong>{readableLabel(fee.apartmentNumber)}</strong></div></td><td><div className="fee-label"><FeeSticker group={fee.feeGroup} name={fee.feeName}/><div><div className="fee-name">{readableLabel(fee.feeName)}</div><NatureBadge requirement={fee.requirement}/></div></div></td>
+                    <td><div className="identity"><span className="fee-icon tone-purple"><PaymentIcon name="building" size={18}/></span><strong>{readableLabel(fee.apartmentNumber)}</strong></div></td><td><div className="fee-label"><FeeSticker group={fee.feeGroup} name={fee.feeName}/><div><div className="fee-name">{readableLabel(fee.feeName)}</div>
+                        {fee.feeCode === 'PARKING' && (fee.motorbikeSnapshot > 0 || fee.carSnapshot > 0) && (
+                            <div className="muted-text">
+                                {[fee.motorbikeSnapshot > 0 && `${fee.motorbikeSnapshot} xe máy`, fee.carSnapshot > 0 && `${fee.carSnapshot} ô tô`].filter(Boolean).join(' · ')}
+                                {paid && ` · Đã thu ${formatCurrency(fee.collectedAmount)}`}
+                            </div>
+                        )}
+                        <NatureBadge requirement={fee.requirement}/></div></div></td>
                     <td>{fee.feePeriod}</td><td className="text-right">{optional ? 'Tùy tâm' : fee.requirement==='UNCLASSIFIED'?'—':fee.amountDue == null ? 'Chờ nhập số tiền' : formatCurrency(fee.outstandingAmount)}</td><td><span className={`badge ${paid?'badge-paid':'badge-unpaid'}`}>{paid?'Đã ghi nhận':optional?'Chưa đóng góp':'Chưa đóng'}</span><div className={fee.overdue?'overdue-text':'muted-text'}>{optional?'Theo đợt':fee.overdue?`Quá hạn ${fee.overdueDays} ngày`:formatDate(fee.dueDate)}</div></td><td><button className="icon-btn" type="button" aria-haspopup="dialog" aria-label={`Xem khoản ${fee.apartmentFeeId}`} onClick={()=>setDetail(fee)}><PaymentIcon name="eye" size={18}/></button></td>
                 </tr>
             })}</tbody></table></div>}

@@ -31,6 +31,7 @@ import ApartmentDetailsPage from "./features/apartments/pages/ApartmentDetailsPa
 import FundCollectionPage from "./features/payment/pages/FundCollectionPage";
 import FeeCollectionPage from "./features/payment/pages/FeeCollectionPage";
 import PaymentHistoryPage from "./features/payment/pages/PaymentHistoryPage";
+import PaymentCorrectionsPage from "./features/payment/pages/PaymentCorrectionsPage";
 import PaymentStatisticsPage from "./features/payment/pages/PaymentStatisticsPage";
 import PaymentDebtPage from "./features/payment/pages/PaymentDebtPage";
 import PaymentOverviewPage from "./features/payment/pages/PaymentOverviewPage";
@@ -187,7 +188,10 @@ export default function App() {
           />
           <Route path="payments/funds" element={<FundCollectionPage account={currentAccount} />} />
           <Route path="payments/debts" element={<PaymentDebtPage />} />
-          <Route path="payments/history" element={<PaymentHistoryPage />} />
+          <Route path="payments/history" element={<PaymentHistoryPage isAdmin={isAdmin} />} />
+          <Route path="payments/corrections" element={
+            <RequireAdmin account={currentAccount}><PaymentCorrectionsPage /></RequireAdmin>
+          } />
           <Route
             path="payments/statistics"
             element={<PaymentStatisticsPage />}
